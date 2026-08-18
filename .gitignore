@@ -1,0 +1,23 @@
+# ความลับ — ห้ามหลุดเข้า git เด็ดขาด
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# รูปสลิปจริงของผู้ใช้ (เฟสหลัง) — มีชื่อและเลขบัญชีของคนอื่น
+uploads/
+testdata/slips-raw/
+
+# Go
+*.exe
+*.test
+*.out
+coverage.txt
+
+# Node / Next.js (เฟสหน้า)
+node_modules/
+.next/
+
+# OS
+.DS_Store
