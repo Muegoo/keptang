@@ -7,6 +7,7 @@ package money
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -32,6 +33,11 @@ func ParseBaht(s string) (Satang, error) {
 		return 0, fmt.Errorf("money: จำนวนเงินติดลบไม่ได้ (%q)", s)
 	}
 
+	const maxBaht = math.MaxInt64 / 100
+	if baht > maxBaht {
+		return 0, fmt.Errorf("money: จำนวนเงิน %q ใหญ่เกินกว่าที่ระบบเก็บได้", s)
+	}
+
 	satang := int64(0)
 	if hasFrac {
 		if len(frac) == 0 || len(frac) > 2 {
@@ -47,7 +53,12 @@ func ParseBaht(s string) (Satang, error) {
 		}
 	}
 
-	return Satang(baht*100 + satang), nil
+	total := baht * 100
+	if total > math.MaxInt64-satang {
+		return 0, fmt.Errorf("money: จำนวนเงิน %q ใหญ่เกินกว่าที่ระบบเก็บได้", s)
+	}
+
+	return Satang(total + satang), nil
 }
 
 // String แสดงจำนวนเงินเป็นบาทพร้อมทศนิยมสองตำแหน่งเสมอ

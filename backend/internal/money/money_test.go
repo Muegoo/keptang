@@ -13,6 +13,7 @@ func TestParseBaht(t *testing.T) {
 		{"250.5", 25050},
 		{"250.50", 25050},
 		{"1000000.99", 100000099},
+		{"92233720368547758.07", 9223372036854775807}, // max valid boundary
 	}
 	for _, c := range cases {
 		got, err := ParseBaht(c.input)
@@ -28,13 +29,16 @@ func TestParseBaht(t *testing.T) {
 
 func TestParseBahtRejectsBadInput(t *testing.T) {
 	bad := []string{
-		"",         // ว่าง
-		"abc",      // ไม่ใช่ตัวเลข
-		"250.505",  // ทศนิยมเกินสองตำแหน่ง สตางค์ไม่มีเศษ
-		"-1",       // ติดลบ ใช้ direction บอกทิศทางแทน
-		"1,250.50", // มีลูกน้ำ ให้ฝั่งเรียกใช้ตัดออกก่อน
-		"250.",     // ไม่มีตัวเลขหลังจุด
-		"1e5",      // สัญกรณ์วิทยาศาสตร์
+		"",                     // ว่าง
+		"abc",                  // ไม่ใช่ตัวเลข
+		"250.505",              // ทศนิยมเกินสองตำแหน่ง สตางค์ไม่มีเศษ
+		"-1",                   // ติดลบ ใช้ direction บอกทิศทางแทน
+		"1,250.50",             // มีลูกน้ำ ให้ฝั่งเรียกใช้ตัดออกก่อน
+		"250.",                 // ไม่มีตัวเลขหลังจุด
+		"1e5",                  // สัญกรณ์วิทยาศาสตร์
+		"9223372036854775807",  // max int64 — overflow after multiply by 100
+		"92233720368547758.08", // max valid baht + 1 satang — overflow
+		"99999999999999999999", // too large for int64
 	}
 	for _, in := range bad {
 		if got, err := ParseBaht(in); err == nil {
@@ -68,21 +72,8 @@ func TestRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ParseBaht(%q) คืน error: %v", s, err)
 		}
-		if got := parsed.String(); got != normalize(s) {
+		if got := parsed.String(); got != s {
 			t.Errorf("แปลงไปกลับ %q ได้ %q", s, got)
 		}
 	}
-}
-
-// normalize เติมทศนิยมให้ครบสองตำแหน่งเพื่อเทียบผลลัพธ์
-func normalize(s string) string {
-	switch s {
-	case "0.01":
-		return "0.01"
-	case "250.50":
-		return "250.50"
-	case "999999.99":
-		return "999999.99"
-	}
-	return s
 }
