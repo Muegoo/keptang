@@ -63,6 +63,9 @@ func TestLineKeySourceFetchesAndCaches(t *testing.T) {
 }
 
 // LINE หมุนกุญแจเป็นระยะ เจอ kid ที่ไม่รู้จักต้องไปดึงใหม่ ไม่ใช่ปฏิเสธทันที
+// เว้นแต่ยังอยู่ใน cooldown (ดู TestLineKeySourceCooldownLimitsUnknownKIDFetches) —
+// เทสต์นี้จึงต้องเลื่อนนาฬิกาปลอมให้พ้น cooldown ก่อนถามหา kid ใหม่ เพื่อจำลอง
+// การหมุนกุญแจจริงของ LINE ที่ไม่ได้เกิดถี่ทุกวินาที ไม่ใช่การโจมตี
 func TestLineKeySourceRefetchesOnUnknownKID(t *testing.T) {
 	oldKey := newTestKey(t)
 	newKey := newTestKey(t)
@@ -78,17 +81,51 @@ func TestLineKeySourceRefetchesOnUnknownKID(t *testing.T) {
 	}))
 	defer server.Close()
 
+	now := fixedNow
 	src := NewLineKeySource()
 	src.url = server.URL
+	src.now = func() time.Time { return now }
 
 	if _, err := src.PublicKey(context.Background(), "kid-เก่า"); err != nil {
 		t.Fatalf("หา kid เก่าไม่เจอ: %v", err)
 	}
+	now = now.Add(src.minRefetchInterval + time.Second) // พ้น cooldown แล้ว ถือว่าเวลาผ่านไปจริง
 	if _, err := src.PublicKey(context.Background(), "kid-ใหม่"); err != nil {
 		t.Fatalf("หา kid ใหม่ไม่เจอ แปลว่าไม่ได้ดึงใหม่: %v", err)
 	}
 	if n := atomic.LoadInt32(&hits); n != 2 {
 		t.Errorf("ยิงไป %d ครั้ง ต้องการ 2 ครั้ง", n)
+	}
+}
+
+// ผู้โจมตีไม่ต้องมี token ที่ถูกต้องเลยก็เรียก PublicKey ด้วย kid ปลอมได้
+// เพราะ keyfunc ถูกเรียกก่อนตรวจลายเซ็นเสมอ ถ้าไม่มี cooldown แต่ละ kid ปลอม
+// จะยิงไปที่ LINE จริงหนึ่งครั้ง จนโดน LINE จำกัดอัตราหรือแบน IP ของ server นี้
+// เทสต์นี้ตรึงนาฬิกาไว้ที่เดิมแล้วยิง kid ปลอมหลายตัวติดกัน ต้องยิงออกไปแค่ครั้งเดียว
+func TestLineKeySourceCooldownLimitsUnknownKIDFetches(t *testing.T) {
+	key := newTestKey(t)
+	var hits int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		fmt.Fprint(w, jwksJSON(t, testKID, &key.PublicKey))
+	}))
+	defer server.Close()
+
+	now := fixedNow
+	src := NewLineKeySource()
+	src.url = server.URL
+	src.now = func() time.Time { return now }
+
+	for i := 0; i < 5; i++ {
+		unknownKID := fmt.Sprintf("kid-ปลอม-%d", i)
+		if _, err := src.PublicKey(context.Background(), unknownKID); err == nil {
+			t.Fatalf("ครั้งที่ %d ต้องปฏิเสธ kid ปลอม", i+1)
+		}
+	}
+
+	if n := atomic.LoadInt32(&hits); n != 1 {
+		t.Errorf("ยิงไปที่ LINE %d ครั้ง ต้องการ 1 ครั้งเพราะที่เหลือต้องติด cooldown", n)
 	}
 }
 
