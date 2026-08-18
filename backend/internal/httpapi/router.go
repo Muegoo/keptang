@@ -28,13 +28,25 @@ func NewRouter(deps Deps) http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/me", handleMe)
 
-	if deps.Auth != nil {
-		mux.Handle("/api/", deps.Auth(api))
-	} else {
-		mux.Handle("/api/", api)
-	}
+	mux.Handle("/api/", requireAuth(deps.Auth)(api))
 
 	return mux
+}
+
+// requireAuth คืน deps.Auth ถ้ามี ถ้าไม่มีคืน middleware ที่ปฏิเสธทุก request แทน
+//
+// ห้ามมีโหมด "เสิร์ฟ /api/ ทั้งชุดโดยไม่ตรวจสิทธิ์" อยู่ในโค้ดเลย — ถ้าใครลืมประกอบ Auth
+// เข้ามาตอนสร้าง Deps (เช่นตอนสร้าง main.go ผิด) ต้อง fail closed ไม่ใช่ fail open
+// จะได้ไม่มี handler ในอนาคตที่ลืมเช็ค auth.UserFrom เอง แล้วหลุดรอดไปเป็นช่องโหว่
+func requireAuth(auth func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+	if auth != nil {
+		return auth
+	}
+	return func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "ต้องยืนยันตัวตนก่อนใช้งาน", http.StatusUnauthorized)
+		})
+	}
 }
 
 func handleMe(w http.ResponseWriter, r *http.Request) {

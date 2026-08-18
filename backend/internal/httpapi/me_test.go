@@ -55,3 +55,17 @@ func TestMeReturnsCurrentUser(t *testing.T) {
 		t.Error("ห้ามส่ง line_user_id กลับไปให้ client โดยไม่จำเป็น")
 	}
 }
+
+// ถ้าใครลืมประกอบ deps.Auth ตอนสร้าง router (เช่นแก้ main.go ผิด) ต้อง fail closed
+// ไม่ใช่เสิร์ฟ /api/ ทั้งชุดแบบไม่ตรวจสิทธิ์ — ห้ามมีโหมด "เปิดหมด" อยู่ในโค้ดเด็ดขาด
+func TestApiRejectsWhenNoAuthConfigured(t *testing.T) {
+	router := NewRouter(Deps{})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d ต้องการ 401 (body: %s)", rec.Code, rec.Body.String())
+	}
+}

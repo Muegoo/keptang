@@ -19,6 +19,14 @@ type Store struct {
 	db *sql.DB
 }
 
+// dbConn คือความสามารถร่วมของ *sql.DB และ *sql.Tx ที่ query ในไฟล์อื่น ๆ ของ package นี้ต้องใช้
+// ทำให้เขียน query ครั้งเดียวแล้วเรียกได้ทั้งนอก transaction (ผ่าน s.db) และในนั้น (ผ่าน tx)
+// จุดประสงค์หลักคือให้ EnsureUserWithDefaults รวมสอง query เข้า transaction เดียวกันได้
+type dbConn interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 // Open เชื่อมต่อฐานข้อมูลแล้วรัน migration ที่ยังไม่ได้รันให้ครบ
 func Open(ctx context.Context, databaseURL string) (*Store, error) {
 	db, err := sql.Open("pgx", databaseURL)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Muegoo/slipjot/backend/internal/store"
@@ -11,24 +12,22 @@ import (
 )
 
 // fakeUsers จำลอง store เพื่อเทสต์ middleware โดยไม่ต้องพึ่งฐานข้อมูล
+//
+// มี method เดียวคือ EnsureUserWithDefaults ให้ตรงกับ UserEnsurer จริง — การหว่านหมวดหมู่ตั้งต้น
+// เฉพาะตอนสร้าง user ใหม่ (และการ rollback ทั้งชุดถ้าหว่านพัง) เป็นเรื่องภายในของ store แล้ว
+// ถูกพิสูจน์ด้วยเทสต์ระดับ store (TestEnsureUserWithDefaultsDoesNotReseedReturningUser,
+// TestEnsureUserWithDefaultsRollsBackUserOnSeedFailure) ไม่ใช่หน้าที่ของ middleware อีกต่อไป
 type fakeUsers struct {
-	seededFor []uuid.UUID
-	nextID    uuid.UUID
-	created   bool
+	nextID uuid.UUID
 }
 
-func (f *fakeUsers) EnsureUser(_ context.Context, lineUserID, displayName string) (store.User, bool, error) {
+func (f *fakeUsers) EnsureUserWithDefaults(_ context.Context, lineUserID, displayName string) (store.User, error) {
 	return store.User{
 		ID:          f.nextID,
 		LineUserID:  lineUserID,
 		DisplayName: displayName,
 		Timezone:    "Asia/Bangkok",
-	}, f.created, nil
-}
-
-func (f *fakeUsers) SeedDefaultCategories(_ context.Context, userID uuid.UUID) error {
-	f.seededFor = append(f.seededFor, userID)
-	return nil
+	}, nil
 }
 
 func TestMiddlewareRejectsMissingHeader(t *testing.T) {
@@ -61,6 +60,45 @@ func TestMiddlewareRejectsBadToken(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d ต้องการ 401", rec.Code)
 	}
+	assertBodyLeaksNothing(t, rec.Body.String(), "token.ปลอม.มาก")
+}
+
+// พิสูจน์ carry-over finding จาก Task 6-7: ทั้งเหตุผลที่ JWT library ปฏิเสธ token (expired/signature/
+// audience) และค่า kid ที่ผู้โจมตีใส่มาเอง (ถูก interpolate ด้วย %q ใน LineKeySource) ห้ามหลุดออกไปใน
+// response body — ต้องอยู่แค่ใน log ฝั่งเซิร์ฟเวอร์เท่านั้น
+func TestMiddlewareRejectsUnknownKIDWithoutLeakingKIDInBody(t *testing.T) {
+	key := newTestKey(t)
+	handler := Middleware(newVerifier(t, key), &fakeUsers{nextID: uuid.New()})(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Fatal("handler ไม่ควรถูกเรียกเมื่อ kid หาไม่เจอ")
+		}))
+
+	const leakedKIDMarker = "MARKER-KID-ไม่มีอยู่จริง-9999"
+	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
+	req.Header.Set("Authorization", "Bearer "+signES256(t, key, leakedKIDMarker, validClaims()))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d ต้องการ 401", rec.Code)
+	}
+	assertBodyLeaksNothing(t, rec.Body.String(), leakedKIDMarker)
+}
+
+// assertBodyLeaksNothing เช็คว่า body การตอบ 401 ไม่มีคำใบ้ว่า token พังตรงไหน หรือค่าลับที่ระบุ
+// เพื่อไม่ให้ error message ของ JWT library กลายเป็นช่องทาง information leak หรือ reflection ไปหา client
+func assertBodyLeaksNothing(t *testing.T, body, secret string) {
+	t.Helper()
+	lower := strings.ToLower(body)
+	forbidden := []string{"expired", "signature", "audience", "kid"}
+	if secret != "" {
+		forbidden = append(forbidden, secret)
+	}
+	for _, word := range forbidden {
+		if strings.Contains(lower, strings.ToLower(word)) {
+			t.Errorf("response body มีคำว่า %q หลุดออกมา — ห้ามส่งรายละเอียด error กลับ client (body: %q)", word, body)
+		}
+	}
 }
 
 func TestMiddlewarePutsUserInContext(t *testing.T) {
@@ -88,31 +126,5 @@ func TestMiddlewarePutsUserInContext(t *testing.T) {
 	}
 	if seen.LineUserID != "U-abcdef" {
 		t.Errorf("LineUserID ใน context = %q", seen.LineUserID)
-	}
-}
-
-func TestMiddlewareSeedsCategoriesOnlyForNewUser(t *testing.T) {
-	key := newTestKey(t)
-
-	newUser := &fakeUsers{nextID: uuid.New(), created: true}
-	handlerNew := Middleware(newVerifier(t, key), newUser)(
-		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
-	reqNew := httptest.NewRequest(http.MethodGet, "/api/me", nil)
-	reqNew.Header.Set("Authorization", "Bearer "+signES256(t, key, testKID, validClaims()))
-	handlerNew.ServeHTTP(httptest.NewRecorder(), reqNew)
-
-	if len(newUser.seededFor) != 1 {
-		t.Errorf("ผู้ใช้ใหม่ต้องได้หมวดหมู่ตั้งต้น 1 ครั้ง แต่ได้ %d", len(newUser.seededFor))
-	}
-
-	oldUser := &fakeUsers{nextID: uuid.New(), created: false}
-	handlerOld := Middleware(newVerifier(t, key), oldUser)(
-		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
-	reqOld := httptest.NewRequest(http.MethodGet, "/api/me", nil)
-	reqOld.Header.Set("Authorization", "Bearer "+signES256(t, key, testKID, validClaims()))
-	handlerOld.ServeHTTP(httptest.NewRecorder(), reqOld)
-
-	if len(oldUser.seededFor) != 0 {
-		t.Errorf("ผู้ใช้เดิมต้องไม่ถูกหว่านซ้ำ แต่ถูกหว่าน %d ครั้ง", len(oldUser.seededFor))
 	}
 }

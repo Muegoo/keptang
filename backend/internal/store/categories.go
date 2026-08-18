@@ -31,8 +31,12 @@ var defaultCategories = []Category{
 // SeedDefaultCategories หว่านหมวดหมู่ตั้งต้นให้ผู้ใช้
 // เรียกซ้ำได้ไม่พัง เพราะ ON CONFLICT DO NOTHING
 func (s *Store) SeedDefaultCategories(ctx context.Context, userID uuid.UUID) error {
+	return seedDefaultCategories(ctx, s.db, userID)
+}
+
+func seedDefaultCategories(ctx context.Context, db dbConn, userID uuid.UUID) error {
 	for _, c := range defaultCategories {
-		_, err := s.db.ExecContext(ctx, `
+		_, err := db.ExecContext(ctx, `
 			INSERT INTO categories (user_id, name, kind)
 			VALUES ($1, $2, $3)
 			ON CONFLICT (user_id, name, kind) DO NOTHING`,

@@ -7,14 +7,17 @@ import (
 	"strings"
 
 	"github.com/Muegoo/slipjot/backend/internal/store"
-	"github.com/google/uuid"
 )
 
 // UserEnsurer คือส่วนของ store ที่ middleware ต้องใช้
 // ประกาศเป็น interface เพื่อให้เทสต์ middleware ได้โดยไม่ต้องมีฐานข้อมูล
+//
+// เป็น method เดียวที่ทำสองอย่างในธุรกรรมเดียว (หา/สร้าง user + หว่านหมวดหมู่ตั้งต้น) โดยตั้งใจ
+// ถ้าแยกเป็นสอง method แล้ว middleware เรียกต่อกันเอง การหว่านหมวดหมู่พังกลางคันจะทำให้ user
+// ที่ถูกสร้างไปแล้ว (commit แยกต่างหาก) ค้างอยู่แบบหมวดหมู่ไม่ครบถาวร เพราะรอบถัดไปจะเจอ user เดิม
+// แล้วคิดว่าไม่ใช่ของใหม่ จึงไม่มีใครลองหว่านซ้ำให้อีกเลย — ดู store.EnsureUserWithDefaults
 type UserEnsurer interface {
-	EnsureUser(ctx context.Context, lineUserID, displayName string) (store.User, bool, error)
-	SeedDefaultCategories(ctx context.Context, userID uuid.UUID) error
+	EnsureUserWithDefaults(ctx context.Context, lineUserID, displayName string) (store.User, error)
 }
 
 type contextKey struct{}
@@ -49,19 +52,11 @@ func Middleware(verifier *Verifier, users UserEnsurer) func(http.Handler) http.H
 				return
 			}
 
-			user, created, err := users.EnsureUser(r.Context(), identity.LineUserID, identity.DisplayName)
+			user, err := users.EnsureUserWithDefaults(r.Context(), identity.LineUserID, identity.DisplayName)
 			if err != nil {
-				log.Printf("หาหรือสร้างผู้ใช้ไม่สำเร็จ: %v", err)
+				log.Printf("หาหรือสร้างผู้ใช้พร้อมหมวดหมู่ตั้งต้นไม่สำเร็จ: %v", err)
 				http.Error(w, "ระบบขัดข้อง", http.StatusInternalServerError)
 				return
-			}
-
-			if created {
-				if err := users.SeedDefaultCategories(r.Context(), user.ID); err != nil {
-					log.Printf("หว่านหมวดหมู่ตั้งต้นไม่สำเร็จ: %v", err)
-					http.Error(w, "ระบบขัดข้อง", http.StatusInternalServerError)
-					return
-				}
 			}
 
 			ctx := context.WithValue(r.Context(), userKey, user)
