@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/Muegoo/slipjot/backend/internal/auth"
 	"github.com/Muegoo/slipjot/backend/internal/config"
 	"github.com/Muegoo/slipjot/backend/internal/httpapi"
 	"github.com/Muegoo/slipjot/backend/internal/store"
@@ -22,7 +23,12 @@ func main() {
 	}
 	defer st.Close()
 
-	router := httpapi.NewRouter(httpapi.Deps{})
+	verifier := auth.NewVerifier(cfg.LineChannelID, auth.NewLineKeySource())
+
+	router := httpapi.NewRouter(httpapi.Deps{
+		Store: st,
+		Auth:  auth.Middleware(verifier, st),
+	})
 
 	addr := ":" + cfg.Port
 	log.Printf("เริ่มให้บริการที่ %s", addr)

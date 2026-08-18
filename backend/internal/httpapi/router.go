@@ -2,17 +2,63 @@
 // ไม่มี SQL อยู่ใน package นี้
 package httpapi
 
-import "net/http"
+import (
+	"encoding/json"
+	"log"
+	"net/http"
 
-// Deps คือสิ่งที่ handler ต้องใช้ ประกอบมาจาก main
-// task ถัด ๆ ไปจะเติมฟิลด์เข้ามาที่นี่
-type Deps struct{}
+	"github.com/Muegoo/slipjot/backend/internal/auth"
+	"github.com/Muegoo/slipjot/backend/internal/store"
+)
+
+type Deps struct {
+	Store *store.Store
+	Auth  func(http.Handler) http.Handler
+}
 
 func NewRouter(deps Deps) http.Handler {
 	mux := http.NewServeMux()
+
+	// /healthz ต้องเรียกได้โดยไม่ต้องล็อกอิน เพราะ docker ใช้เช็คว่าบริการยังอยู่ไหม
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/me", handleMe)
+
+	if deps.Auth != nil {
+		mux.Handle("/api/", deps.Auth(api))
+	} else {
+		mux.Handle("/api/", api)
+	}
+
 	return mux
+}
+
+func handleMe(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		http.Error(w, "ไม่พบผู้ใช้", http.StatusUnauthorized)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"display_name": user.DisplayName,
+		"timezone":     user.Timezone,
+	})
+}
+
+// writeJSON ส่งคำตอบเป็น JSON ใช้ร่วมกันทุก handler
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		log.Printf("เขียน JSON ตอบกลับไม่สำเร็จ: %v", err)
+	}
+}
+
+// writeError ส่ง error เป็น JSON เพื่อให้ฝั่ง LIFF อ่านง่าย
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
 }
