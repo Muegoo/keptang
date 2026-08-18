@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -84,7 +85,11 @@ func TestCreateCategoryRejectsDuplicate(t *testing.T) {
 	if _, err := s.CreateCategory(ctx, user.ID, "อาหาร", "expense"); err != nil {
 		t.Fatalf("สร้างหมวดหมู่แรกไม่สำเร็จ: %v", err)
 	}
-	if _, err := s.CreateCategory(ctx, user.ID, "อาหาร", "expense"); err == nil {
-		t.Error("ต้องปฏิเสธหมวดหมู่ชื่อซ้ำของผู้ใช้คนเดิม")
+	_, err := s.CreateCategory(ctx, user.ID, "อาหาร", "expense")
+	if err == nil {
+		t.Fatal("ต้องปฏิเสธหมวดหมู่ชื่อซ้ำของผู้ใช้คนเดิม")
+	}
+	if !errors.Is(err, ErrDuplicateCategory) {
+		t.Errorf("err = %v ต้องการ ErrDuplicateCategory", err)
 	}
 }

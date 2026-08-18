@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -66,9 +67,15 @@ func handleCreateCategory(st *store.Store) http.HandlerFunc {
 
 		category, err := st.CreateCategory(r.Context(), user.ID, name, body.Kind)
 		if err != nil {
-			// ชื่อซ้ำเป็นความผิดของผู้ใช้ ไม่ใช่ระบบพัง
 			log.Printf("สร้างหมวดหมู่ไม่สำเร็จ: %v", err)
-			writeError(w, http.StatusBadRequest, "สร้างหมวดหมู่ไม่ได้ อาจมีชื่อนี้อยู่แล้ว")
+			// ชื่อซ้ำเป็นความผิดของผู้ใช้ (400) — error อื่นทั้งหมด (คอนเนกชันหลุด, context
+			// ถูกยกเลิก, ฐานข้อมูลล่ม ฯลฯ) เป็นความผิดของระบบ (500) ต้องแยกกันให้ status code
+			// สื่อความจริง ไม่งั้นระบบ alert ที่ดู 5xx จะไม่เห็นเหตุการณ์เหล่านี้เลย
+			if errors.Is(err, store.ErrDuplicateCategory) {
+				writeError(w, http.StatusBadRequest, "สร้างหมวดหมู่ไม่ได้ อาจมีชื่อนี้อยู่แล้ว")
+				return
+			}
+			writeError(w, http.StatusInternalServerError, "ระบบขัดข้อง")
 			return
 		}
 

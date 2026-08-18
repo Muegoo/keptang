@@ -108,3 +108,24 @@ func TestCreateCategoryRejectsEmptyName(t *testing.T) {
 		t.Errorf("status = %d ต้องการ 400", rec.Code)
 	}
 }
+
+// ชื่อซ้ำเป็นความผิดของผู้ใช้ (400) ต้องแยกจาก error ฝั่งระบบ (500) ที่ store.CreateCategory
+// อาจคืนด้วยเหตุผลอื่น (คอนเนกชันหลุด, context ถูกยกเลิก ฯลฯ) — เทสต์นี้พิสูจน์ว่า handler
+// เห็น store.ErrDuplicateCategory ที่ส่งผ่านมาจริง ๆ แล้วแปลงเป็น 400 ไม่ใช่ 500
+func TestCreateCategoryRejectsDuplicateViaAPI(t *testing.T) {
+	router, _, _ := newTestAPI(t)
+
+	body := `{"name":"ซ้ำกัน","kind":"expense"}`
+
+	first := httptest.NewRecorder()
+	router.ServeHTTP(first, httptest.NewRequest(http.MethodPost, "/api/categories", strings.NewReader(body)))
+	if first.Code != http.StatusCreated {
+		t.Fatalf("สร้างครั้งแรก status = %d ต้องการ 201 (body: %s)", first.Code, first.Body.String())
+	}
+
+	second := httptest.NewRecorder()
+	router.ServeHTTP(second, httptest.NewRequest(http.MethodPost, "/api/categories", strings.NewReader(body)))
+	if second.Code != http.StatusBadRequest {
+		t.Errorf("สร้างซ้ำ status = %d ต้องการ 400 (body: %s)", second.Code, second.Body.String())
+	}
+}
