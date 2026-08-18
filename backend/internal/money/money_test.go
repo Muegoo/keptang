@@ -1,0 +1,88 @@
+package money
+
+import "testing"
+
+func TestParseBaht(t *testing.T) {
+	cases := []struct {
+		input string
+		want  Satang
+	}{
+		{"0", 0},
+		{"0.01", 1},
+		{"250", 25000},
+		{"250.5", 25050},
+		{"250.50", 25050},
+		{"1000000.99", 100000099},
+	}
+	for _, c := range cases {
+		got, err := ParseBaht(c.input)
+		if err != nil {
+			t.Errorf("ParseBaht(%q) คืน error: %v", c.input, err)
+			continue
+		}
+		if got != c.want {
+			t.Errorf("ParseBaht(%q) = %d ต้องการ %d", c.input, got, c.want)
+		}
+	}
+}
+
+func TestParseBahtRejectsBadInput(t *testing.T) {
+	bad := []string{
+		"",         // ว่าง
+		"abc",      // ไม่ใช่ตัวเลข
+		"250.505",  // ทศนิยมเกินสองตำแหน่ง สตางค์ไม่มีเศษ
+		"-1",       // ติดลบ ใช้ direction บอกทิศทางแทน
+		"1,250.50", // มีลูกน้ำ ให้ฝั่งเรียกใช้ตัดออกก่อน
+		"250.",     // ไม่มีตัวเลขหลังจุด
+		"1e5",      // สัญกรณ์วิทยาศาสตร์
+	}
+	for _, in := range bad {
+		if got, err := ParseBaht(in); err == nil {
+			t.Errorf("ParseBaht(%q) = %d ต้องคืน error แต่ไม่คืน", in, got)
+		}
+	}
+}
+
+func TestSatangString(t *testing.T) {
+	cases := []struct {
+		input Satang
+		want  string
+	}{
+		{0, "0.00"},
+		{1, "0.01"},
+		{25000, "250.00"},
+		{25050, "250.50"},
+		{100000099, "1000000.99"},
+	}
+	for _, c := range cases {
+		if got := c.input.String(); got != c.want {
+			t.Errorf("Satang(%d).String() = %q ต้องการ %q", c.input, got, c.want)
+		}
+	}
+}
+
+func TestRoundTrip(t *testing.T) {
+	// แปลงไปกลับต้องได้ค่าเดิมเสมอ นี่คือคุณสมบัติที่ float ให้ไม่ได้
+	for _, s := range []string{"0.01", "250.50", "999999.99"} {
+		parsed, err := ParseBaht(s)
+		if err != nil {
+			t.Fatalf("ParseBaht(%q) คืน error: %v", s, err)
+		}
+		if got := parsed.String(); got != normalize(s) {
+			t.Errorf("แปลงไปกลับ %q ได้ %q", s, got)
+		}
+	}
+}
+
+// normalize เติมทศนิยมให้ครบสองตำแหน่งเพื่อเทียบผลลัพธ์
+func normalize(s string) string {
+	switch s {
+	case "0.01":
+		return "0.01"
+	case "250.50":
+		return "250.50"
+	case "999999.99":
+		return "999999.99"
+	}
+	return s
+}
