@@ -27,6 +27,8 @@ func NewRouter(deps Deps) http.Handler {
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/me", handleMe)
+	api.Handle("GET /api/categories", handleListCategories(deps.Store))
+	api.Handle("POST /api/categories", handleCreateCategory(deps.Store))
 
 	mux.Handle("/api/", requireAuth(deps.Auth)(api))
 
