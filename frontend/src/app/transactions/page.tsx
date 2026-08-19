@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLiff } from "@/components/LiffProvider";
-import { getCategories, getTransactions, ApiError } from "@/lib/api";
+import { getCategories, getTransactions, deleteTransaction, ApiError } from "@/lib/api";
 import type { Category, Transaction } from "@/lib/types";
 import { TransactionRow } from "@/components/TransactionRow";
 
@@ -64,14 +64,37 @@ export default function TransactionsPage() {
     });
   }
 
+  function handleDelete(id: string) {
+    // แถวที่เรียก handleDelete ได้ render ได้ก็ต่อเมื่อผ่าน early return ด้านล่างที่ยืนยันว่า
+    // status === "ready" (token เป็น string) ไปแล้วเท่านั้น เช็คซ้ำที่นี่ให้ TypeScript เห็นด้วย
+    if (status !== "ready") return;
+
+    // ตัดออกจาก state ทันที (optimistic) ไม่ต้อง fetch list ใหม่ทั้งก้อนสำหรับรายการเดียว
+    setTransactions((prev) => prev?.filter((t) => t.id !== id) ?? prev);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    deleteTransaction(token, id).catch((e) => {
+      // ลบไม่สำเร็จจริง (เช่นถูกลบไปแล้วจากแท็บอื่น) — sync state กลับให้ตรงกับ backend
+      setError(e instanceof ApiError ? e.message : "ลบรายการไม่สำเร็จ");
+      load(token).catch(() => {});
+    });
+  }
+
   if (status === "loading") return <p>กำลังเชื่อมต่อ LINE...</p>;
   if (status === "error") return <p role="alert">เชื่อมต่อ LINE ไม่สำเร็จ: {liffError}</p>;
-  if (error) return <p role="alert">{error}</p>;
+  // ถ้ายังไม่เคยโหลดสำเร็จเลย (transactions เป็น null) แสดง error เต็มหน้าเพราะไม่มีอะไรให้ดูอยู่ดี
+  // แต่ถ้าโหลดสำเร็จไปแล้วครั้งหนึ่ง (เช่น ลบรายการไม่สำเร็จทีหลัง) ให้แสดงเป็น banner
+  // เหนือรายการเดิมแทน ไม่ใช่แทนที่ทั้งหน้าจนผู้ใช้เห็นรายการของตัวเองหายไปเฉย ๆ
+  if (error && !transactions) return <p role="alert">{error}</p>;
   if (!transactions) return <p>กำลังโหลด...</p>;
 
   return (
     <main className="flex flex-col gap-4 p-4">
       <h1 className="text-xl font-bold">รายการ</h1>
+      {error && <p role="alert" className="text-red-600">{error}</p>}
 
       <div className="flex gap-2 items-end">
         <label className="flex flex-col gap-1 text-sm">
@@ -105,6 +128,7 @@ export default function TransactionsPage() {
               categoryById={categoryById}
               selected={selected.has(t.id)}
               onToggleSelect={toggleSelect}
+              onDelete={handleDelete}
             />
           ))}
         </ul>

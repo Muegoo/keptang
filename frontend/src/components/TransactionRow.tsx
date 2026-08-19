@@ -7,11 +7,13 @@ export function TransactionRow({
   categoryById,
   selected,
   onToggleSelect,
+  onDelete,
 }: {
   transaction: Transaction;
   categoryById: Record<string, Category>;
   selected: boolean;
   onToggleSelect: (id: string) => void;
+  onDelete: (id: string) => void;
 }) {
   const categoryName = transaction.category_id
     ? (categoryById[transaction.category_id]?.name ?? "")
@@ -44,6 +46,15 @@ export function TransactionRow({
       <Link href={`/transactions/${transaction.id}/edit`} className="text-blue-600 underline">
         แก้
       </Link>
+      <button
+        type="button"
+        onClick={() => {
+          if (window.confirm("ลบรายการนี้?")) onDelete(transaction.id);
+        }}
+        className="text-red-600 underline"
+      >
+        ลบ
+      </button>
     </li>
   );
 }
