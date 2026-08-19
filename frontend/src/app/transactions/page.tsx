@@ -14,6 +14,7 @@ import type { Category, Transaction } from "@/lib/types";
 import { TransactionRow } from "@/components/TransactionRow";
 import { BulkActionBar } from "@/components/BulkActionBar";
 import { ExportButtons } from "@/components/ExportButtons";
+import { ConnectingToLine, Loading } from "@/components/StatusMessages";
 
 // แปลงวันที่จาก <input type="date"> (เช่น "2026-08-19") เป็น RFC3339 ของเที่ยงคืนตาม
 // เวลาท้องถิ่นของเบราว์เซอร์ ไม่ใช่เที่ยงคืน UTC — ไม่งั้นรายการของ "วันนี้" ตกไปอยู่ในผลลัพธ์
@@ -108,13 +109,13 @@ export default function TransactionsPage() {
       });
   }
 
-  if (status === "loading") return <p>กำลังเชื่อมต่อ LINE...</p>;
+  if (status === "loading") return <ConnectingToLine />;
   if (status === "error") return <p role="alert">เชื่อมต่อ LINE ไม่สำเร็จ: {liffError}</p>;
   // ถ้ายังไม่เคยโหลดสำเร็จเลย (transactions เป็น null) แสดง error เต็มหน้าเพราะไม่มีอะไรให้ดูอยู่ดี
   // แต่ถ้าโหลดสำเร็จไปแล้วครั้งหนึ่ง (เช่น ลบรายการไม่สำเร็จทีหลัง) ให้แสดงเป็น banner
   // เหนือรายการเดิมแทน ไม่ใช่แทนที่ทั้งหน้าจนผู้ใช้เห็นรายการของตัวเองหายไปเฉย ๆ
   if (error && !transactions) return <p role="alert">{error}</p>;
-  if (!transactions) return <p>กำลังโหลด...</p>;
+  if (!transactions) return <Loading />;
 
   return (
     <main className="flex flex-col gap-4 p-4">

@@ -5,6 +5,7 @@ import { useLiff } from "@/components/LiffProvider";
 import { getCategories, ApiError } from "@/lib/api";
 import type { Category } from "@/lib/types";
 import { CategoryForm } from "@/components/CategoryForm";
+import { ConnectingToLine, Loading } from "@/components/StatusMessages";
 
 export default function CategoriesPage() {
   const { status, token, error: liffError } = useLiff();
@@ -18,14 +19,10 @@ export default function CategoriesPage() {
       .catch((e) => setError(e instanceof ApiError ? e.message : "โหลดหมวดหมู่ไม่สำเร็จ"));
   }, [status, token]);
 
-  if (status === "loading") return <p>กำลังเชื่อมต่อ LINE...</p>;
-  if (status === "error") {
-    return (
-      <p role="alert">เชื่อมต่อ LINE ไม่สำเร็จ: {liffError}</p>
-    );
-  }
+  if (status === "loading") return <ConnectingToLine />;
+  if (status === "error") return <p role="alert">เชื่อมต่อ LINE ไม่สำเร็จ: {liffError}</p>;
   if (error) return <p role="alert">{error}</p>;
-  if (!categories) return <p>กำลังโหลด...</p>;
+  if (!categories) return <Loading />;
 
   return (
     <main className="flex flex-col gap-6 p-4">

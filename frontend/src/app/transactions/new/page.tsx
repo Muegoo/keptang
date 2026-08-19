@@ -3,12 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useLiff } from "@/components/LiffProvider";
 import { TransactionForm } from "@/components/TransactionForm";
+import { ConnectingToLine } from "@/components/StatusMessages";
 
 export default function NewTransactionPage() {
   const { status, token, error } = useLiff();
   const router = useRouter();
 
-  if (status === "loading") return <p>กำลังเชื่อมต่อ LINE...</p>;
+  if (status === "loading") return <ConnectingToLine />;
   if (status === "error") return <p role="alert">เชื่อมต่อ LINE ไม่สำเร็จ: {error}</p>;
 
   return (

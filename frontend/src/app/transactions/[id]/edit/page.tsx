@@ -6,6 +6,7 @@ import { useLiff } from "@/components/LiffProvider";
 import { getTransactions, ApiError } from "@/lib/api";
 import type { Transaction } from "@/lib/types";
 import { TransactionForm } from "@/components/TransactionForm";
+import { ConnectingToLine, Loading } from "@/components/StatusMessages";
 
 // Client Component page เข้าถึง params ไม่ได้ตรง ๆ เหมือน Server Component (async/await ไม่ได้
 // เพราะ component ต้องไม่ใช่ async) ต้องใช้ React use() อ่าน promise แทน — Next.js 16 บังคับ
@@ -28,10 +29,10 @@ export default function EditTransactionPage({
       .catch((e) => setError(e instanceof ApiError ? e.message : "โหลดรายการไม่สำเร็จ"));
   }, [status, token, id]);
 
-  if (status === "loading") return <p>กำลังเชื่อมต่อ LINE...</p>;
+  if (status === "loading") return <ConnectingToLine />;
   if (status === "error") return <p role="alert">เชื่อมต่อ LINE ไม่สำเร็จ: {liffError}</p>;
   if (error) return <p role="alert">{error}</p>;
-  if (transaction === undefined) return <p>กำลังโหลด...</p>;
+  if (transaction === undefined) return <Loading />;
   // ไม่มี id นี้ — เช่นถูกลบไปแล้วจากอีกแท็บ แสดงข้อความแทนที่จะพังเงียบ ๆ
   if (transaction === null) return <p>ไม่พบรายการนี้</p>;
 
