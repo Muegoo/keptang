@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -129,5 +130,28 @@ func TestListTransactionsFiltersByDateRange(t *testing.T) {
 	}
 	if len(list) != 1 {
 		t.Fatalf("ได้ %d รายการ ต้องการ 1 รายการที่อยู่ในช่วง", len(list))
+	}
+}
+
+func TestCreateTransactionRejectsCategoryFromAnotherUser(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	alice, _, _ := s.EnsureUser(ctx, "U-alice-cat", "Alice")
+	bob, _, _ := s.EnsureUser(ctx, "U-bob-cat", "Bob")
+
+	aliceCategory, err := s.CreateCategory(ctx, alice.ID, "ของ Alice", "expense")
+	if err != nil {
+		t.Fatalf("สร้างหมวดหมู่ของ Alice ไม่สำเร็จ: %v", err)
+	}
+
+	_, err = s.CreateTransaction(ctx, bob.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(1000),
+		Direction:    "expense",
+		CategoryID:   &aliceCategory.ID,
+	})
+	if !errors.Is(err, ErrNotFound) {
+		t.Errorf("err = %v ต้องการ ErrNotFound เมื่อ Bob ใช้หมวดหมู่ของ Alice", err)
 	}
 }

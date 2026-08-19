@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"time"
@@ -100,6 +101,10 @@ func handleCreateTransaction(st *store.Store) http.HandlerFunc {
 		}
 
 		created, err := st.CreateTransaction(r.Context(), user.ID, newTx)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusBadRequest, "category_id ไม่ถูกต้อง")
+			return
+		}
 		if err != nil {
 			log.Printf("สร้างรายการไม่สำเร็จ: %v", err)
 			writeError(w, http.StatusInternalServerError, "ระบบขัดข้อง")

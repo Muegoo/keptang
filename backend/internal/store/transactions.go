@@ -55,6 +55,22 @@ func nullableUUID(id *uuid.UUID) any {
 }
 
 func (s *Store) CreateTransaction(ctx context.Context, userID uuid.UUID, in NewTransaction) (Transaction, error) {
+	// category_id ต้องเป็นของ userID เท่านั้น ไม่งั้นผู้ใช้คนหนึ่งจะแปะรายการของตัวเอง
+	// เข้ากับหมวดหมู่ของอีกคนได้ — ใช้ ErrNotFound เดียวกับกรณีไม่มีอยู่จริง
+	// เพื่อไม่บอกผู้โจมตีว่า id นั้นมีอยู่จริงแค่ไม่ใช่ของเขา
+	if in.CategoryID != nil {
+		var owned bool
+		err := s.db.QueryRowContext(ctx,
+			"SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1 AND user_id = $2)",
+			*in.CategoryID, userID).Scan(&owned)
+		if err != nil {
+			return Transaction{}, fmt.Errorf("store: ตรวจสอบหมวดหมู่ไม่สำเร็จ: %w", err)
+		}
+		if !owned {
+			return Transaction{}, ErrNotFound
+		}
+	}
+
 	tx := Transaction{
 		OccurredAt:       in.OccurredAt,
 		AmountSatang:     in.AmountSatang,

@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -74,5 +76,30 @@ func TestListTransactionsReturnsEmptyArrayNotNull(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"transactions":[]`) {
 		t.Errorf("body = %s ต้องมี transactions เป็น array ว่าง", rec.Body.String())
+	}
+}
+
+// พิสูจน์ว่า handler เห็น store.ErrNotFound ที่ CreateTransaction คืนเมื่อ category_id
+// เป็นของผู้ใช้คนอื่น แล้วแปลงเป็น 400 (ความผิดผู้ใช้) ไม่ใช่ 500
+func TestCreateTransactionRejectsCategoryFromAnotherUserViaAPI(t *testing.T) {
+	router, _, st := newTestAPI(t)
+
+	otherUser, _, err := st.EnsureUser(context.Background(), "U-other", "ผู้ใช้อีกคน")
+	if err != nil {
+		t.Fatalf("สร้างผู้ใช้อีกคนไม่สำเร็จ: %v", err)
+	}
+	otherCategory, err := st.CreateCategory(context.Background(), otherUser.ID, "ของคนอื่น", "expense")
+	if err != nil {
+		t.Fatalf("สร้างหมวดหมู่ของผู้ใช้อีกคนไม่สำเร็จ: %v", err)
+	}
+
+	body := fmt.Sprintf(
+		`{"occurred_at":"2026-08-18T09:30:00Z","amount":"100","direction":"expense","category_id":%q}`,
+		otherCategory.ID)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/transactions", strings.NewReader(body)))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d ต้องการ 400 (body: %s)", rec.Code, rec.Body.String())
 	}
 }
