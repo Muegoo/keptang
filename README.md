@@ -44,6 +44,36 @@ go test -p 1 ./...
 
 เทสต์ของ frontend: `cd frontend && npm test`
 
+## ตั้ง rich menu ให้ LINE OA เปิดแอป
+
+เมนูด้านล่างแชทของ LINE Official Account ที่กดแล้วเปิด LIFF ตั้งด้วยคำสั่ง `richmenu`
+เป็นงานตั้งค่าครั้งเดียว ทำจากเครื่องของผู้ดูแล ไม่ใช่ endpoint ใน API
+
+> **ใช้ channel คนละตัว**: `LINE_CHANNEL_ACCESS_TOKEN` มาจาก **Messaging API channel**
+> (LINE Official Account) ส่วน `LINE_CHANNEL_ID` ที่เซิร์ฟเวอร์ใช้ตรวจ ID token มาจาก
+> **LINE Login channel** — คนละ channel กัน สลับกันแล้วจะได้ error ว่า token ไม่ถูกต้อง
+
+```sh
+cd backend
+export LINE_CHANNEL_ACCESS_TOKEN=...          # จาก Messaging API channel
+export NEXT_PUBLIC_LIFF_ID=1234567890-AbCdEf  # หรือใส่ผ่าน -liff-id
+
+# ปุ่มเดียวเต็มรูป เปิดหน้าแรกของแอป
+go run ./cmd/richmenu create -image menu.png
+
+# สามปุ่ม: รายการ / บันทึกใหม่ / หมวดหมู่ (เปิด LIFF คนละหน้า)
+go run ./cmd/richmenu create -image menu.png -layout three
+
+go run ./cmd/richmenu list                    # ดูเมนูที่มีอยู่
+go run ./cmd/richmenu delete -id richmenu-xxx # ลบเมนูเก่า
+```
+
+ขนาดรูปมาตรฐานคือ `2500x1686` (เต็ม) หรือ `2500x843` (ครึ่ง) ปรับด้วย `-width`/`-height`
+รองรับ `.png` และ `.jpg` เท่านั้น ส่วนกฎเรื่องขนาดและน้ำหนักไฟล์ปล่อยให้ LINE เป็นผู้ตรวจ
+แล้วคำสั่งจะแสดงข้อความที่ LINE ตอบกลับมาตรง ๆ — จะได้ไม่มีกฎสองชุดที่เพี้ยนจากกัน
+
+ถ้าอัปโหลดรูปไม่สำเร็จ คำสั่งจะลบเมนูเปล่าที่สร้างค้างไว้ให้เอง ไม่ทิ้งขยะกินโควตาของ OA
+
 ## API
 
 ทุกเส้นทางใต้ `/api` ต้องส่ง `Authorization: Bearer <LIFF ID token>`
