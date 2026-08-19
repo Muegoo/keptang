@@ -11,6 +11,7 @@ type Config struct {
 	Port          string
 	DatabaseURL   string
 	LineChannelID string
+	WebOrigin     string
 }
 
 // Load อ่านค่าจาก environment variable
@@ -20,10 +21,15 @@ func Load() (Config, error) {
 		Port:          os.Getenv("PORT"),
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		LineChannelID: os.Getenv("LINE_CHANNEL_ID"),
+		WebOrigin:     os.Getenv("WEB_ORIGIN"),
 	}
 
 	if cfg.Port == "" {
 		cfg.Port = "8080"
+	}
+	if cfg.WebOrigin == "" {
+		// ค่าตั้งต้นให้ dev เครื่องอื่นรัน `npm run dev` ได้ทันทีโดยไม่ต้องตั้งอะไรเพิ่ม
+		cfg.WebOrigin = "http://localhost:3000"
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("config: ต้องตั้งค่า DATABASE_URL")

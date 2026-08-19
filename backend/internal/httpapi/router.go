@@ -14,6 +14,8 @@ import (
 type Deps struct {
 	Store *store.Store
 	Auth  func(http.Handler) http.Handler
+	// WebOrigin คือ origin ของเว็บ LIFF ที่อนุญาตให้เรียกข้าม origin ได้ เช่น "http://localhost:3000"
+	WebOrigin string
 }
 
 func NewRouter(deps Deps) http.Handler {
@@ -38,7 +40,28 @@ func NewRouter(deps Deps) http.Handler {
 
 	mux.Handle("/api/", requireAuth(deps.Auth)(api))
 
-	return mux
+	return withCORS(deps.WebOrigin, mux)
+}
+
+// withCORS อนุญาตเฉพาะ origin เดียวที่ตั้งค่าไว้ ไม่ใช้ "*" เพราะ endpoint พวกนี้ต้องแนบ
+// Authorization header เสมอ ซึ่งสเปก CORS ห้ามใช้ "*" ร่วมกับ credential แบบนั้นอยู่แล้ว
+//
+// ห่ออยู่นอกสุดของ mux (ก่อนถึง requireAuth) เพราะ preflight (OPTIONS) ของเบราว์เซอร์
+// ไม่แนบ Authorization header มาด้วย ถ้าปล่อยให้ requireAuth เห็นก่อนจะโดนปฏิเสธ 401 เสมอ
+func withCORS(allowedOrigin string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if allowedOrigin != "" && origin == allowedOrigin {
+			w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // requireAuth คืน deps.Auth ถ้ามี ถ้าไม่มีคืน middleware ที่ปฏิเสธทุก request แทน

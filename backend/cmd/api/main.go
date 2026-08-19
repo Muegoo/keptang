@@ -32,8 +32,9 @@ func main() {
 	verifier := auth.NewVerifier(cfg.LineChannelID, auth.NewLineKeySource())
 
 	router := httpapi.NewRouter(httpapi.Deps{
-		Store: st,
-		Auth:  auth.Middleware(verifier, st),
+		Store:     st,
+		Auth:      auth.Middleware(verifier, st),
+		WebOrigin: cfg.WebOrigin,
 	})
 
 	addr := ":" + cfg.Port

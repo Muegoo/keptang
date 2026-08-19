@@ -53,3 +53,31 @@ func TestLoadFailsWithoutChannelID(t *testing.T) {
 		t.Fatal("ต้องคืน error เมื่อไม่มี LINE_CHANNEL_ID แต่ไม่คืน")
 	}
 }
+
+func TestLoadDefaultsWebOrigin(t *testing.T) {
+	t.Setenv("WEB_ORIGIN", "")
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("LINE_CHANNEL_ID", "1234567890")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() คืน error: %v", err)
+	}
+	if cfg.WebOrigin != "http://localhost:3000" {
+		t.Errorf("WebOrigin = %q ต้องการค่าตั้งต้น %q", cfg.WebOrigin, "http://localhost:3000")
+	}
+}
+
+func TestLoadReadsWebOrigin(t *testing.T) {
+	t.Setenv("WEB_ORIGIN", "https://slipjot.example.com")
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("LINE_CHANNEL_ID", "1234567890")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() คืน error: %v", err)
+	}
+	if cfg.WebOrigin != "https://slipjot.example.com" {
+		t.Errorf("WebOrigin = %q", cfg.WebOrigin)
+	}
+}
