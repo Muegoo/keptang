@@ -13,6 +13,7 @@ import {
 import type { Category, Transaction } from "@/lib/types";
 import { TransactionRow } from "@/components/TransactionRow";
 import { BulkActionBar } from "@/components/BulkActionBar";
+import { ExportButtons } from "@/components/ExportButtons";
 
 // แปลงวันที่จาก <input type="date"> (เช่น "2026-08-19") เป็น RFC3339 ของเที่ยงคืนตาม
 // เวลาท้องถิ่นของเบราว์เซอร์ ไม่ใช่เที่ยงคืน UTC — ไม่งั้นรายการของ "วันนี้" ตกไปอยู่ในผลลัพธ์
@@ -140,6 +141,12 @@ export default function TransactionsPage() {
           />
         </label>
       </div>
+
+      <ExportButtons
+        token={token}
+        from={from ? startOfLocalDay(from) : undefined}
+        to={to ? endOfLocalDay(to) : undefined}
+      />
 
       <BulkActionBar
         selectedCount={selected.size}
