@@ -25,5 +25,13 @@ services:
       db:
         condition: service_healthy
 
+  web:
+    build: ./frontend
+    env_file: ./frontend/.env.local
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
 volumes:
   dbdata:
