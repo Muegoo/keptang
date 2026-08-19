@@ -218,6 +218,89 @@ func handleDeleteTransaction(st *store.Store) http.HandlerFunc {
 	}
 }
 
+func handleBulkUpdateTransactions(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, ok := auth.UserFrom(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "ไม่พบผู้ใช้")
+			return
+		}
+
+		// category_id เป็น json.RawMessage เพื่อแยกสามกรณีให้ออกจากกัน:
+		//   ไม่มีคีย์เลย   = ไม่แตะหมวดหมู่
+		//   เป็น null      = ล้างหมวดหมู่ทิ้ง
+		//   เป็นข้อความ    = ตั้งเป็นหมวดหมู่นั้น
+		var body struct {
+			IDs []string `json:"ids"`
+			Set struct {
+				CategoryID json.RawMessage `json:"category_id"`
+				Note       *string         `json:"note"`
+			} `json:"set"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, "อ่าน JSON ไม่ได้")
+			return
+		}
+		if len(body.IDs) == 0 {
+			writeError(w, http.StatusBadRequest, "ต้องระบุ ids อย่างน้อยหนึ่งตัว")
+			return
+		}
+
+		ids := make([]uuid.UUID, 0, len(body.IDs))
+		for _, raw := range body.IDs {
+			parsed, err := uuid.Parse(raw)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "ids มีค่าที่ไม่ใช่ uuid")
+				return
+			}
+			ids = append(ids, parsed)
+		}
+
+		var change store.BulkChange
+		if len(body.Set.CategoryID) > 0 {
+			change.SetCategory = true
+			if string(body.Set.CategoryID) != "null" {
+				var raw string
+				if err := json.Unmarshal(body.Set.CategoryID, &raw); err != nil {
+					writeError(w, http.StatusBadRequest, "category_id ไม่ถูกรูปแบบ")
+					return
+				}
+				parsed, err := uuid.Parse(raw)
+				if err != nil {
+					writeError(w, http.StatusBadRequest, "category_id ไม่ใช่ uuid")
+					return
+				}
+				change.CategoryID = &parsed
+			}
+		}
+		if body.Set.Note != nil {
+			change.SetNote = true
+			change.Note = *body.Set.Note
+		}
+		if !change.SetCategory && !change.SetNote {
+			writeError(w, http.StatusBadRequest, "ต้องระบุใน set ว่าจะแก้อะไร")
+			return
+		}
+
+		updated, err := st.BulkUpdateTransactions(r.Context(), user.ID, ids, change)
+		if errors.Is(err, store.ErrCategoryNotFound) {
+			writeError(w, http.StatusBadRequest, "category_id ไม่ถูกต้อง")
+			return
+		}
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "มีรายการที่ไม่พบหรือไม่ใช่ของคุณ จึงไม่แก้อะไรเลย")
+			return
+		}
+		if err != nil {
+			log.Printf("แก้หลายรายการไม่สำเร็จ: %v", err)
+			writeError(w, http.StatusInternalServerError, "ระบบขัดข้อง")
+			return
+		}
+
+		writeJSON(w, http.StatusOK, map[string]int{"updated": updated})
+	}
+}
+
 // parseTransactionFilter อ่านช่วงวันจาก query string
 // from และ to เป็นเวลาแบบ RFC3339 เช่น 2026-08-01T00:00:00Z
 func parseTransactionFilter(r *http.Request) (store.TransactionFilter, string) {

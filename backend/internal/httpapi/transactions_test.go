@@ -188,3 +188,84 @@ func TestUpdateTransactionRejectsCategoryFromAnotherUserViaAPI(t *testing.T) {
 		t.Errorf("status = %d ต้องการ 400 (body: %s)", rec.Code, rec.Body.String())
 	}
 }
+
+func TestBulkUpdateOverHTTP(t *testing.T) {
+	router, _, _ := newTestAPI(t)
+
+	catRec := httptest.NewRecorder()
+	router.ServeHTTP(catRec, httptest.NewRequest(http.MethodPost, "/api/categories",
+		strings.NewReader(`{"name":"อาหาร","kind":"expense"}`)))
+	var category struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(catRec.Body.Bytes(), &category); err != nil {
+		t.Fatalf("อ่านหมวดหมู่ไม่สำเร็จ: %v", err)
+	}
+
+	ids := []string{}
+	for i := 0; i < 2; i++ {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/transactions",
+			strings.NewReader(`{"occurred_at":"2026-08-18T09:30:00Z","amount":"50","direction":"expense"}`)))
+		var created struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+			t.Fatalf("อ่านรายการที่สร้างไม่สำเร็จ: %v", err)
+		}
+		ids = append(ids, created.ID)
+	}
+
+	body := `{"ids":["` + ids[0] + `","` + ids[1] + `"],"set":{"category_id":"` + category.ID + `"}}`
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPatch, "/api/transactions/bulk", strings.NewReader(body)))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d ต้องการ 200 (body: %s)", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"updated":2`) {
+		t.Errorf("body = %s ต้องบอกว่าแก้ไป 2 รายการ", rec.Body.String())
+	}
+}
+
+func TestBulkUpdateRejectsUnknownID(t *testing.T) {
+	router, _, _ := newTestAPI(t)
+
+	body := `{"ids":["11111111-1111-1111-1111-111111111111"],"set":{"note":"แอบแก้"}}`
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPatch, "/api/transactions/bulk", strings.NewReader(body)))
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d ต้องการ 404", rec.Code)
+	}
+}
+
+// เหมือน TestUpdateTransactionRejectsCategoryFromAnotherUserViaAPI แต่ผ่านเส้นทาง bulk
+func TestBulkUpdateRejectsCategoryFromAnotherUserViaAPI(t *testing.T) {
+	router, user, st := newTestAPI(t)
+
+	otherUser, _, err := st.EnsureUser(context.Background(), "U-other-bulk", "ผู้ใช้อีกคน")
+	if err != nil {
+		t.Fatalf("สร้างผู้ใช้อีกคนไม่สำเร็จ: %v", err)
+	}
+	otherCategory, err := st.CreateCategory(context.Background(), otherUser.ID, "ของคนอื่น 3", "expense")
+	if err != nil {
+		t.Fatalf("สร้างหมวดหมู่ของผู้ใช้อีกคนไม่สำเร็จ: %v", err)
+	}
+	own, err := st.CreateTransaction(context.Background(), user.ID, store.NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการของ user ไม่สำเร็จ: %v", err)
+	}
+
+	body := fmt.Sprintf(`{"ids":[%q],"set":{"category_id":%q}}`, own.ID, otherCategory.ID)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPatch, "/api/transactions/bulk", strings.NewReader(body)))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d ต้องการ 400 (body: %s)", rec.Code, rec.Body.String())
+	}
+}

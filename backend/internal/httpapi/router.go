@@ -33,6 +33,7 @@ func NewRouter(deps Deps) http.Handler {
 	api.Handle("GET /api/transactions", handleListTransactions(deps.Store))
 	api.Handle("PUT /api/transactions/{id}", handleUpdateTransaction(deps.Store))
 	api.Handle("DELETE /api/transactions/{id}", handleDeleteTransaction(deps.Store))
+	api.Handle("PATCH /api/transactions/bulk", handleBulkUpdateTransactions(deps.Store))
 
 	mux.Handle("/api/", requireAuth(deps.Auth)(api))
 

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Muegoo/slipjot/backend/internal/money"
@@ -200,6 +201,90 @@ func (s *Store) UpdateTransaction(ctx context.Context, userID, id uuid.UUID, in 
 		return Transaction{}, fmt.Errorf("store: แก้รายการไม่สำเร็จ: %w", err)
 	}
 	return tx, nil
+}
+
+// BulkChange บอกว่าจะแก้ฟิลด์ไหนบ้าง
+// ใช้ธง SetXxx แยกจากค่า เพื่อแยก "ไม่แก้ฟิลด์นี้" ออกจาก "แก้ให้เป็นค่าว่าง"
+// ถ้าใช้แค่ pointer เป็น nil จะแยกสองความหมายนี้ไม่ออก
+type BulkChange struct {
+	SetCategory bool
+	CategoryID  *uuid.UUID // ใช้เมื่อ SetCategory เป็น true, nil แปลว่าล้างหมวดหมู่
+	SetNote     bool
+	Note        string
+}
+
+// BulkUpdateTransactions แก้หลายรายการในคราวเดียวแบบทั้งหมดหรือไม่ทำเลย
+//
+// ถ้ามี id ไหนไม่ใช่ของ userID จำนวนแถวที่แก้ได้จะไม่ครบ
+// เมื่อไม่ครบจะ rollback ทั้งชุดแล้วคืน ErrNotFound
+// ป้องกันไม่ให้ยิง id สุ่ม ๆ มาแล้วแก้ของคนอื่นได้บางส่วน
+func (s *Store) BulkUpdateTransactions(ctx context.Context, userID uuid.UUID, ids []uuid.UUID, change BulkChange) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	if !change.SetCategory && !change.SetNote {
+		return 0, fmt.Errorf("store: ไม่ได้ระบุว่าจะแก้อะไร")
+	}
+	if change.SetCategory {
+		if err := s.verifyCategoryOwnership(ctx, userID, change.CategoryID); err != nil {
+			return 0, err
+		}
+	}
+
+	// id ซ้ำทำให้นับจำนวนแถวเพี้ยน จึงตัดออกก่อน
+	unique := make([]string, 0, len(ids))
+	seen := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		unique = append(unique, id.String())
+	}
+
+	setClauses := []string{"updated_at = now()"}
+	args := []any{userID, unique}
+	nextArg := 3
+
+	if change.SetCategory {
+		setClauses = append(setClauses, fmt.Sprintf("category_id = $%d", nextArg))
+		args = append(args, nullableUUID(change.CategoryID))
+		nextArg++
+	}
+	if change.SetNote {
+		setClauses = append(setClauses, fmt.Sprintf("note = $%d", nextArg))
+		args = append(args, change.Note)
+		nextArg++
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("store: เริ่ม transaction ไม่สำเร็จ: %w", err)
+	}
+	defer tx.Rollback()
+
+	query := fmt.Sprintf(`
+		UPDATE transactions SET %s
+		WHERE user_id = $1 AND id = ANY($2::uuid[])`,
+		strings.Join(setClauses, ", "))
+
+	result, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, fmt.Errorf("store: แก้หลายรายการไม่สำเร็จ: %w", err)
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("store: นับแถวที่แก้ไม่สำเร็จ: %w", err)
+	}
+	if int(affected) != len(unique) {
+		return 0, ErrNotFound
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("store: commit ไม่สำเร็จ: %w", err)
+	}
+	return int(affected), nil
 }
 
 func (s *Store) DeleteTransaction(ctx context.Context, userID, id uuid.UUID) error {

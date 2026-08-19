@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Muegoo/slipjot/backend/internal/money"
+	"github.com/google/uuid"
 )
 
 func TestCreateAndListTransactions(t *testing.T) {
@@ -301,5 +302,161 @@ func TestDeleteTransactionCannotTouchOtherUsersRow(t *testing.T) {
 	list, _ := s.ListTransactions(ctx, alice.ID, TransactionFilter{})
 	if len(list) != 1 {
 		t.Error("รายการของ Alice ถูกลบโดยคนอื่น")
+	}
+}
+
+func TestBulkUpdateSetsCategoryOnMany(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-bulk", "ผู้ใช้")
+	category, err := s.CreateCategory(ctx, user.ID, "อาหาร", "expense")
+	if err != nil {
+		t.Fatalf("สร้างหมวดหมู่ไม่สำเร็จ: %v", err)
+	}
+
+	ids := []uuid.UUID{}
+	for i := 0; i < 3; i++ {
+		created, err := s.CreateTransaction(ctx, user.ID, NewTransaction{
+			OccurredAt:   time.Now().UTC(),
+			AmountSatang: money.Satang(1000),
+			Direction:    "expense",
+		})
+		if err != nil {
+			t.Fatalf("สร้างรายการที่ %d ไม่สำเร็จ: %v", i, err)
+		}
+		ids = append(ids, created.ID)
+	}
+
+	count, err := s.BulkUpdateTransactions(ctx, user.ID, ids, BulkChange{
+		SetCategory: true,
+		CategoryID:  &category.ID,
+	})
+	if err != nil {
+		t.Fatalf("แก้หลายรายการไม่สำเร็จ: %v", err)
+	}
+	if count != 3 {
+		t.Errorf("แก้ไป %d รายการ ต้องการ 3", count)
+	}
+
+	list, _ := s.ListTransactions(ctx, user.ID, TransactionFilter{})
+	for _, tx := range list {
+		if tx.CategoryID == nil || *tx.CategoryID != category.ID {
+			t.Errorf("รายการ %s ยังไม่ได้หมวดหมู่ใหม่", tx.ID)
+		}
+	}
+}
+
+// ถ้ามี id ของคนอื่นปนมาแม้แค่ตัวเดียว ต้องไม่แก้อะไรเลยสักรายการ
+func TestBulkUpdateIsAllOrNothing(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	alice, _, _ := s.EnsureUser(ctx, "U-alice", "Alice")
+	bob, _, _ := s.EnsureUser(ctx, "U-bob", "Bob")
+
+	bobTx, _ := s.CreateTransaction(ctx, bob.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(1000),
+		Direction:    "expense",
+		Note:         "ของ Bob",
+	})
+	aliceTx, _ := s.CreateTransaction(ctx, alice.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(1000),
+		Direction:    "expense",
+		Note:         "ของ Alice",
+	})
+
+	_, err := s.BulkUpdateTransactions(ctx, alice.ID,
+		[]uuid.UUID{aliceTx.ID, bobTx.ID},
+		BulkChange{SetNote: true, Note: "โดนแก้"})
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ได้ error %v ต้องการ ErrNotFound เพราะมี id ของคนอื่นปนมา", err)
+	}
+
+	aliceList, _ := s.ListTransactions(ctx, alice.ID, TransactionFilter{})
+	if aliceList[0].Note != "ของ Alice" {
+		t.Error("รายการของ Alice ถูกแก้ทั้งที่ทั้งชุดต้องถูกยกเลิก")
+	}
+	bobList, _ := s.ListTransactions(ctx, bob.ID, TransactionFilter{})
+	if bobList[0].Note != "ของ Bob" {
+		t.Error("รายการของ Bob ถูกแก้โดย Alice")
+	}
+}
+
+func TestBulkUpdateClearsCategoryWithNil(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-clear", "ผู้ใช้")
+	category, _ := s.CreateCategory(ctx, user.ID, "อาหาร", "expense")
+	created, _ := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(1000),
+		Direction:    "expense",
+		CategoryID:   &category.ID,
+	})
+
+	_, err := s.BulkUpdateTransactions(ctx, user.ID, []uuid.UUID{created.ID},
+		BulkChange{SetCategory: true, CategoryID: nil})
+	if err != nil {
+		t.Fatalf("ล้างหมวดหมู่ไม่สำเร็จ: %v", err)
+	}
+
+	list, _ := s.ListTransactions(ctx, user.ID, TransactionFilter{})
+	if list[0].CategoryID != nil {
+		t.Error("หมวดหมู่ยังไม่ถูกล้าง")
+	}
+}
+
+func TestBulkUpdateRejectsEmptyChange(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-nochange", "ผู้ใช้")
+	created, _ := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(1000),
+		Direction:    "expense",
+	})
+
+	if _, err := s.BulkUpdateTransactions(ctx, user.ID, []uuid.UUID{created.ID}, BulkChange{}); err == nil {
+		t.Error("ต้องปฏิเสธเมื่อไม่ได้บอกว่าจะแก้อะไร")
+	}
+}
+
+// เหมือน TestUpdateTransactionRejectsCategoryFromAnotherUser แต่ผ่าน BulkUpdateTransactions —
+// แผนเดิมของ task นี้ไม่ได้เช็ค ownership ของ category_id เลย ถ้าไม่กันไว้ผู้ใช้จะยัดหมวดหมู่
+// ของคนอื่นให้รายการของตัวเองทีเดียวหลายสิบรายการผ่านทางลัดนี้ได้
+func TestBulkUpdateRejectsCategoryFromAnotherUser(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	alice, _, _ := s.EnsureUser(ctx, "U-alice-bulk-cat", "Alice")
+	bob, _, _ := s.EnsureUser(ctx, "U-bob-bulk-cat", "Bob")
+
+	aliceCategory, err := s.CreateCategory(ctx, alice.ID, "ของ Alice 3", "expense")
+	if err != nil {
+		t.Fatalf("สร้างหมวดหมู่ของ Alice ไม่สำเร็จ: %v", err)
+	}
+	bobTx, err := s.CreateTransaction(ctx, bob.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(500),
+		Direction:    "expense",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการของ Bob ไม่สำเร็จ: %v", err)
+	}
+
+	_, err = s.BulkUpdateTransactions(ctx, bob.ID, []uuid.UUID{bobTx.ID},
+		BulkChange{SetCategory: true, CategoryID: &aliceCategory.ID})
+	if !errors.Is(err, ErrCategoryNotFound) {
+		t.Errorf("err = %v ต้องการ ErrCategoryNotFound เมื่อ Bob ยัดหมวดหมู่ของ Alice ผ่าน bulk update", err)
+	}
+
+	list, _ := s.ListTransactions(ctx, bob.ID, TransactionFilter{})
+	if list[0].CategoryID != nil {
+		t.Error("หมวดหมู่ของ Bob ถูกแก้ทั้งที่ต้องถูกปฏิเสธ")
 	}
 }
