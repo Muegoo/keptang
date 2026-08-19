@@ -8,6 +8,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Muegoo/slipjot/backend/internal/money"
+	"github.com/Muegoo/slipjot/backend/internal/store"
 )
 
 func TestCreateTransactionAcceptsAmountAsString(t *testing.T) {
@@ -98,6 +102,87 @@ func TestCreateTransactionRejectsCategoryFromAnotherUserViaAPI(t *testing.T) {
 		otherCategory.ID)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/transactions", strings.NewReader(body)))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d ต้องการ 400 (body: %s)", rec.Code, rec.Body.String())
+	}
+}
+
+func TestUpdateAndDeleteTransactionOverHTTP(t *testing.T) {
+	router, _, _ := newTestAPI(t)
+
+	createBody := `{"occurred_at":"2026-08-18T09:30:00Z","amount":"100","direction":"expense","note":"ก่อนแก้"}`
+	createRec := httptest.NewRecorder()
+	router.ServeHTTP(createRec, httptest.NewRequest(http.MethodPost, "/api/transactions", strings.NewReader(createBody)))
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("สร้างไม่สำเร็จ status = %d", createRec.Code)
+	}
+
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("อ่าน JSON ไม่สำเร็จ: %v", err)
+	}
+
+	updateBody := `{"occurred_at":"2026-08-19T09:30:00Z","amount":"200","direction":"income","note":"หลังแก้"}`
+	updateRec := httptest.NewRecorder()
+	router.ServeHTTP(updateRec, httptest.NewRequest(http.MethodPut, "/api/transactions/"+created.ID, strings.NewReader(updateBody)))
+	if updateRec.Code != http.StatusOK {
+		t.Fatalf("แก้ไม่สำเร็จ status = %d (body: %s)", updateRec.Code, updateRec.Body.String())
+	}
+
+	deleteRec := httptest.NewRecorder()
+	router.ServeHTTP(deleteRec, httptest.NewRequest(http.MethodDelete, "/api/transactions/"+created.ID, nil))
+	if deleteRec.Code != http.StatusNoContent {
+		t.Fatalf("ลบไม่สำเร็จ status = %d", deleteRec.Code)
+	}
+
+	deleteAgainRec := httptest.NewRecorder()
+	router.ServeHTTP(deleteAgainRec, httptest.NewRequest(http.MethodDelete, "/api/transactions/"+created.ID, nil))
+	if deleteAgainRec.Code != http.StatusNotFound {
+		t.Errorf("ลบซ้ำได้ status = %d ต้องการ 404", deleteAgainRec.Code)
+	}
+}
+
+func TestUpdateTransactionRejectsBadID(t *testing.T) {
+	router, _, _ := newTestAPI(t)
+
+	body := `{"occurred_at":"2026-08-18T09:30:00Z","amount":"100","direction":"expense"}`
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/transactions/ไม่ใช่-uuid", strings.NewReader(body)))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d ต้องการ 400", rec.Code)
+	}
+}
+
+// เหมือน TestCreateTransactionRejectsCategoryFromAnotherUserViaAPI แต่ผ่านเส้นทางแก้ไข
+func TestUpdateTransactionRejectsCategoryFromAnotherUserViaAPI(t *testing.T) {
+	router, user, st := newTestAPI(t)
+
+	otherUser, _, err := st.EnsureUser(context.Background(), "U-other-upd", "ผู้ใช้อีกคน")
+	if err != nil {
+		t.Fatalf("สร้างผู้ใช้อีกคนไม่สำเร็จ: %v", err)
+	}
+	otherCategory, err := st.CreateCategory(context.Background(), otherUser.ID, "ของคนอื่น 2", "expense")
+	if err != nil {
+		t.Fatalf("สร้างหมวดหมู่ของผู้ใช้อีกคนไม่สำเร็จ: %v", err)
+	}
+	own, err := st.CreateTransaction(context.Background(), user.ID, store.NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการของ user ไม่สำเร็จ: %v", err)
+	}
+
+	body := fmt.Sprintf(
+		`{"occurred_at":"2026-08-18T09:30:00Z","amount":"100","direction":"expense","category_id":%q}`,
+		otherCategory.ID)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/transactions/"+own.ID.String(), strings.NewReader(body)))
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status = %d ต้องการ 400 (body: %s)", rec.Code, rec.Body.String())

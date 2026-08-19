@@ -31,6 +31,8 @@ func NewRouter(deps Deps) http.Handler {
 	api.Handle("POST /api/categories", handleCreateCategory(deps.Store))
 	api.Handle("POST /api/transactions", handleCreateTransaction(deps.Store))
 	api.Handle("GET /api/transactions", handleListTransactions(deps.Store))
+	api.Handle("PUT /api/transactions/{id}", handleUpdateTransaction(deps.Store))
+	api.Handle("DELETE /api/transactions/{id}", handleDeleteTransaction(deps.Store))
 
 	mux.Handle("/api/", requireAuth(deps.Auth)(api))
 

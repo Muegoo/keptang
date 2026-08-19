@@ -101,7 +101,7 @@ func handleCreateTransaction(st *store.Store) http.HandlerFunc {
 		}
 
 		created, err := st.CreateTransaction(r.Context(), user.ID, newTx)
-		if errors.Is(err, store.ErrNotFound) {
+		if errors.Is(err, store.ErrCategoryNotFound) {
 			writeError(w, http.StatusBadRequest, "category_id ไม่ถูกต้อง")
 			return
 		}
@@ -141,6 +141,80 @@ func handleListTransactions(st *store.Store) http.HandlerFunc {
 			out = append(out, transactionJSON(t))
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"transactions": out})
+	}
+}
+
+func handleUpdateTransaction(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, ok := auth.UserFrom(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "ไม่พบผู้ใช้")
+			return
+		}
+
+		id, err := uuid.Parse(r.PathValue("id"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "id ไม่ถูกรูปแบบ")
+			return
+		}
+
+		var in transactionInput
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "อ่าน JSON ไม่ได้")
+			return
+		}
+
+		newTx, problem := in.toNewTransaction()
+		if problem != "" {
+			writeError(w, http.StatusBadRequest, problem)
+			return
+		}
+
+		updated, err := st.UpdateTransaction(r.Context(), user.ID, id, newTx)
+		if errors.Is(err, store.ErrCategoryNotFound) {
+			writeError(w, http.StatusBadRequest, "category_id ไม่ถูกต้อง")
+			return
+		}
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "ไม่พบรายการนี้")
+			return
+		}
+		if err != nil {
+			log.Printf("แก้รายการไม่สำเร็จ: %v", err)
+			writeError(w, http.StatusInternalServerError, "ระบบขัดข้อง")
+			return
+		}
+
+		writeJSON(w, http.StatusOK, transactionJSON(updated))
+	}
+}
+
+func handleDeleteTransaction(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, ok := auth.UserFrom(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "ไม่พบผู้ใช้")
+			return
+		}
+
+		id, err := uuid.Parse(r.PathValue("id"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "id ไม่ถูกรูปแบบ")
+			return
+		}
+
+		err = st.DeleteTransaction(r.Context(), user.ID, id)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "ไม่พบรายการนี้")
+			return
+		}
+		if err != nil {
+			log.Printf("ลบรายการไม่สำเร็จ: %v", err)
+			writeError(w, http.StatusInternalServerError, "ระบบขัดข้อง")
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

@@ -151,7 +151,155 @@ func TestCreateTransactionRejectsCategoryFromAnotherUser(t *testing.T) {
 		Direction:    "expense",
 		CategoryID:   &aliceCategory.ID,
 	})
+	if !errors.Is(err, ErrCategoryNotFound) {
+		t.Errorf("err = %v ต้องการ ErrCategoryNotFound เมื่อ Bob ใช้หมวดหมู่ของ Alice", err)
+	}
+}
+
+func TestUpdateTransaction(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-update", "ผู้ใช้")
+	created, err := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Date(2026, 8, 18, 0, 0, 0, 0, time.UTC),
+		AmountSatang: money.Satang(10000),
+		Direction:    "expense",
+		Note:         "ก่อนแก้",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการไม่สำเร็จ: %v", err)
+	}
+
+	updated, err := s.UpdateTransaction(ctx, user.ID, created.ID, NewTransaction{
+		OccurredAt:   time.Date(2026, 8, 19, 0, 0, 0, 0, time.UTC),
+		AmountSatang: money.Satang(25050),
+		Direction:    "income",
+		Note:         "หลังแก้",
+	})
+	if err != nil {
+		t.Fatalf("แก้รายการไม่สำเร็จ: %v", err)
+	}
+	if updated.AmountSatang != money.Satang(25050) {
+		t.Errorf("AmountSatang = %d ต้องการ 25050", updated.AmountSatang)
+	}
+	if updated.Note != "หลังแก้" {
+		t.Errorf("Note = %q", updated.Note)
+	}
+}
+
+// นี่คือเทสต์ความปลอดภัยที่สำคัญที่สุดของ task นี้
+func TestUpdateTransactionCannotTouchOtherUsersRow(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	alice, _, _ := s.EnsureUser(ctx, "U-alice", "Alice")
+	bob, _, _ := s.EnsureUser(ctx, "U-bob", "Bob")
+
+	aliceTx, err := s.CreateTransaction(ctx, alice.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(10000),
+		Direction:    "expense",
+		Note:         "ของ Alice",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการของ Alice ไม่สำเร็จ: %v", err)
+	}
+
+	_, err = s.UpdateTransaction(ctx, bob.ID, aliceTx.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(1),
+		Direction:    "expense",
+		Note:         "Bob แอบแก้",
+	})
 	if !errors.Is(err, ErrNotFound) {
-		t.Errorf("err = %v ต้องการ ErrNotFound เมื่อ Bob ใช้หมวดหมู่ของ Alice", err)
+		t.Fatalf("Bob แก้รายการของ Alice ได้ หรือได้ error ผิดชนิด: %v", err)
+	}
+
+	list, _ := s.ListTransactions(ctx, alice.ID, TransactionFilter{})
+	if len(list) != 1 || list[0].Note != "ของ Alice" {
+		t.Error("รายการของ Alice ถูกแก้โดยคนอื่น")
+	}
+}
+
+// เหมือน TestCreateTransactionRejectsCategoryFromAnotherUser แต่สำหรับ UpdateTransaction —
+// ต้องกันแบบเดียวกัน ไม่งั้นผู้ใช้แอบผูกรายการที่มีอยู่แล้วเข้ากับหมวดหมู่ของคนอื่นทีหลังได้
+func TestUpdateTransactionRejectsCategoryFromAnotherUser(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	alice, _, _ := s.EnsureUser(ctx, "U-alice-upd-cat", "Alice")
+	bob, _, _ := s.EnsureUser(ctx, "U-bob-upd-cat", "Bob")
+
+	aliceCategory, err := s.CreateCategory(ctx, alice.ID, "ของ Alice 2", "expense")
+	if err != nil {
+		t.Fatalf("สร้างหมวดหมู่ของ Alice ไม่สำเร็จ: %v", err)
+	}
+	bobTx, err := s.CreateTransaction(ctx, bob.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(500),
+		Direction:    "expense",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการของ Bob ไม่สำเร็จ: %v", err)
+	}
+
+	_, err = s.UpdateTransaction(ctx, bob.ID, bobTx.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(500),
+		Direction:    "expense",
+		CategoryID:   &aliceCategory.ID,
+	})
+	if !errors.Is(err, ErrCategoryNotFound) {
+		t.Errorf("err = %v ต้องการ ErrCategoryNotFound เมื่อ Bob แก้รายการให้ใช้หมวดหมู่ของ Alice", err)
+	}
+}
+
+func TestDeleteTransaction(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-delete", "ผู้ใช้")
+	created, _ := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(500),
+		Direction:    "expense",
+	})
+
+	if err := s.DeleteTransaction(ctx, user.ID, created.ID); err != nil {
+		t.Fatalf("ลบรายการไม่สำเร็จ: %v", err)
+	}
+
+	list, _ := s.ListTransactions(ctx, user.ID, TransactionFilter{})
+	if len(list) != 0 {
+		t.Errorf("ยังเหลือ %d รายการหลังลบ", len(list))
+	}
+
+	// ลบซ้ำต้องบอกว่าไม่พบ ไม่ใช่เงียบ ๆ ผ่านไป
+	if err := s.DeleteTransaction(ctx, user.ID, created.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("ลบซ้ำได้ error %v ต้องการ ErrNotFound", err)
+	}
+}
+
+func TestDeleteTransactionCannotTouchOtherUsersRow(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	alice, _, _ := s.EnsureUser(ctx, "U-alice", "Alice")
+	bob, _, _ := s.EnsureUser(ctx, "U-bob", "Bob")
+
+	aliceTx, _ := s.CreateTransaction(ctx, alice.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(10000),
+		Direction:    "expense",
+	})
+
+	if err := s.DeleteTransaction(ctx, bob.ID, aliceTx.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Bob ลบรายการของ Alice ได้ หรือได้ error ผิดชนิด: %v", err)
+	}
+
+	list, _ := s.ListTransactions(ctx, alice.ID, TransactionFilter{})
+	if len(list) != 1 {
+		t.Error("รายการของ Alice ถูกลบโดยคนอื่น")
 	}
 }

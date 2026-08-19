@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -14,6 +15,11 @@ import (
 // จงใจไม่แยกสองกรณีออกจากกัน เพราะการบอกว่า "มีอยู่แต่ไม่ใช่ของคุณ"
 // คือการยืนยันให้ผู้โจมตีรู้ว่า id นั้นมีอยู่จริง
 var ErrNotFound = errors.New("store: ไม่พบรายการ")
+
+// ErrCategoryNotFound คือ sentinel แยกจาก ErrNotFound โดยตั้งใจ — UpdateTransaction ต้องแยก
+// "ไม่พบรายการที่จะแก้" (404, URL ผิด) ออกจาก "category_id ที่ส่งมาไม่ใช่ของผู้ใช้" (400, body ผิด)
+// ถ้าใช้ ErrNotFound ตัวเดียวกันทั้งคู่ handler ชั้น httpapi จะแยกสอง error นี้ไม่ได้เลย
+var ErrCategoryNotFound = errors.New("store: ไม่มีหมวดหมู่นี้")
 
 type Transaction struct {
 	ID               uuid.UUID
@@ -54,21 +60,29 @@ func nullableUUID(id *uuid.UUID) any {
 	return *id
 }
 
+// verifyCategoryOwnership ยืนยันว่า categoryID (ถ้ามี) เป็นของ userID
+// ใช้ทั้งตอนสร้างและแก้รายการ เพื่อไม่ให้ผู้ใช้แปะรายการของตัวเองเข้ากับหมวดหมู่ของคนอื่น
+// คืน ErrCategoryNotFound ไม่บอกผู้โจมตีว่า id นั้นมีอยู่จริงแค่ไม่ใช่ของเขา
+func (s *Store) verifyCategoryOwnership(ctx context.Context, userID uuid.UUID, categoryID *uuid.UUID) error {
+	if categoryID == nil {
+		return nil
+	}
+	var owned bool
+	err := s.db.QueryRowContext(ctx,
+		"SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1 AND user_id = $2)",
+		*categoryID, userID).Scan(&owned)
+	if err != nil {
+		return fmt.Errorf("store: ตรวจสอบหมวดหมู่ไม่สำเร็จ: %w", err)
+	}
+	if !owned {
+		return ErrCategoryNotFound
+	}
+	return nil
+}
+
 func (s *Store) CreateTransaction(ctx context.Context, userID uuid.UUID, in NewTransaction) (Transaction, error) {
-	// category_id ต้องเป็นของ userID เท่านั้น ไม่งั้นผู้ใช้คนหนึ่งจะแปะรายการของตัวเอง
-	// เข้ากับหมวดหมู่ของอีกคนได้ — ใช้ ErrNotFound เดียวกับกรณีไม่มีอยู่จริง
-	// เพื่อไม่บอกผู้โจมตีว่า id นั้นมีอยู่จริงแค่ไม่ใช่ของเขา
-	if in.CategoryID != nil {
-		var owned bool
-		err := s.db.QueryRowContext(ctx,
-			"SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1 AND user_id = $2)",
-			*in.CategoryID, userID).Scan(&owned)
-		if err != nil {
-			return Transaction{}, fmt.Errorf("store: ตรวจสอบหมวดหมู่ไม่สำเร็จ: %w", err)
-		}
-		if !owned {
-			return Transaction{}, ErrNotFound
-		}
+	if err := s.verifyCategoryOwnership(ctx, userID, in.CategoryID); err != nil {
+		return Transaction{}, err
 	}
 
 	tx := Transaction{
@@ -146,4 +160,61 @@ func (s *Store) ListTransactions(ctx context.Context, userID uuid.UUID, f Transa
 		return nil, fmt.Errorf("store: อ่านรายการไม่ครบ: %w", err)
 	}
 	return list, nil
+}
+
+// UpdateTransaction แก้รายการที่เป็นของ userID เท่านั้น
+// ถ้า id นั้นไม่มี หรือมีแต่เป็นของคนอื่น จะได้ ErrNotFound เหมือนกัน
+func (s *Store) UpdateTransaction(ctx context.Context, userID, id uuid.UUID, in NewTransaction) (Transaction, error) {
+	if err := s.verifyCategoryOwnership(ctx, userID, in.CategoryID); err != nil {
+		return Transaction{}, err
+	}
+
+	tx := Transaction{
+		ID:               id,
+		OccurredAt:       in.OccurredAt,
+		AmountSatang:     in.AmountSatang,
+		Direction:        in.Direction,
+		CategoryID:       in.CategoryID,
+		CounterpartyName: in.CounterpartyName,
+		Note:             in.Note,
+	}
+
+	err := s.db.QueryRowContext(ctx, `
+		UPDATE transactions SET
+			occurred_at = $3,
+			amount_satang = $4,
+			direction = $5,
+			category_id = $6,
+			counterparty_name = $7,
+			note = $8,
+			updated_at = now()
+		WHERE user_id = $1 AND id = $2
+		RETURNING source`,
+		userID, id, in.OccurredAt, int64(in.AmountSatang), in.Direction,
+		nullableUUID(in.CategoryID), in.CounterpartyName, in.Note,
+	).Scan(&tx.Source)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Transaction{}, ErrNotFound
+	}
+	if err != nil {
+		return Transaction{}, fmt.Errorf("store: แก้รายการไม่สำเร็จ: %w", err)
+	}
+	return tx, nil
+}
+
+func (s *Store) DeleteTransaction(ctx context.Context, userID, id uuid.UUID) error {
+	result, err := s.db.ExecContext(ctx,
+		"DELETE FROM transactions WHERE user_id = $1 AND id = $2", userID, id)
+	if err != nil {
+		return fmt.Errorf("store: ลบรายการไม่สำเร็จ: %w", err)
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store: นับแถวที่ลบไม่สำเร็จ: %w", err)
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
