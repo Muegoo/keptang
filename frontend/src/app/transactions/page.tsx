@@ -3,9 +3,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLiff } from "@/components/LiffProvider";
-import { getCategories, getTransactions, deleteTransaction, ApiError } from "@/lib/api";
+import {
+  getCategories,
+  getTransactions,
+  deleteTransaction,
+  bulkUpdateTransactions,
+  ApiError,
+} from "@/lib/api";
 import type { Category, Transaction } from "@/lib/types";
 import { TransactionRow } from "@/components/TransactionRow";
+import { BulkActionBar } from "@/components/BulkActionBar";
 
 // แปลงวันที่จาก <input type="date"> (เช่น "2026-08-19") เป็น RFC3339 ของเที่ยงคืนตาม
 // เวลาท้องถิ่นของเบราว์เซอร์ ไม่ใช่เที่ยงคืน UTC — ไม่งั้นรายการของ "วันนี้" ตกไปอยู่ในผลลัพธ์
@@ -83,6 +90,23 @@ export default function TransactionsPage() {
     });
   }
 
+  function handleBulkApply(categoryId: string) {
+    if (status !== "ready") return;
+
+    // ต่างจาก delete รายการเดียว — bulk แก้หลายแถวพร้อมกัน fetch list ใหม่ทั้งก้อนหลังสำเร็จ
+    // ตรงไปตรงมากว่าและผิดพลาดยากกว่าการพยายาม optimistic update หลายแถวพร้อมกัน
+    bulkUpdateTransactions(token, [...selected], { category_id: categoryId })
+      .then(() => {
+        setSelected(new Set());
+        return load(token);
+      })
+      .then(() => setError(null))
+      .catch((e) => {
+        // all-or-nothing ฝั่ง backend — ถ้าพัง ไม่มีรายการไหนถูกแก้เลยสักรายการ
+        setError(e instanceof ApiError ? e.message : "แก้หลายรายการไม่สำเร็จ ไม่มีรายการไหนถูกแก้เลย");
+      });
+  }
+
   if (status === "loading") return <p>กำลังเชื่อมต่อ LINE...</p>;
   if (status === "error") return <p role="alert">เชื่อมต่อ LINE ไม่สำเร็จ: {liffError}</p>;
   // ถ้ายังไม่เคยโหลดสำเร็จเลย (transactions เป็น null) แสดง error เต็มหน้าเพราะไม่มีอะไรให้ดูอยู่ดี
@@ -116,6 +140,12 @@ export default function TransactionsPage() {
           />
         </label>
       </div>
+
+      <BulkActionBar
+        selectedCount={selected.size}
+        categories={categories ?? []}
+        onApply={handleBulkApply}
+      />
 
       {transactions.length === 0 ? (
         <p>ยังไม่มีรายการ — กดปุ่มด้านล่างเพื่อบันทึกรายการแรก</p>
