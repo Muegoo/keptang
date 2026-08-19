@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiff } from "@/components/LiffProvider";
-import { getTransactions, ApiError } from "@/lib/api";
+import { getTransaction, ApiError } from "@/lib/api";
 import type { Transaction } from "@/lib/types";
 import { TransactionForm } from "@/components/TransactionForm";
 import { ConnectingToLine, Loading } from "@/components/StatusMessages";
@@ -24,9 +24,16 @@ export default function EditTransactionPage({
 
   useEffect(() => {
     if (status !== "ready") return;
-    getTransactions(token)
-      .then((list) => setTransaction(list.find((t) => t.id === id) ?? null))
-      .catch((e) => setError(e instanceof ApiError ? e.message : "โหลดรายการไม่สำเร็จ"));
+    getTransaction(token, id)
+      .then(setTransaction)
+      .catch((e) => {
+        // 404 คือ "ไม่มีรายการนี้" (เช่นถูกลบไปแล้วจากอีกแท็บ) ไม่ใช่ระบบขัดข้อง
+        if (e instanceof ApiError && e.status === 404) {
+          setTransaction(null);
+          return;
+        }
+        setError(e instanceof ApiError ? e.message : "โหลดรายการไม่สำเร็จ");
+      });
   }, [status, token, id]);
 
   if (status === "loading") return <ConnectingToLine />;

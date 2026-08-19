@@ -269,3 +269,42 @@ func TestBulkUpdateRejectsCategoryFromAnotherUserViaAPI(t *testing.T) {
 		t.Errorf("status = %d ต้องการ 400 (body: %s)", rec.Code, rec.Body.String())
 	}
 }
+
+func TestGetSingleTransactionOverHTTP(t *testing.T) {
+	router, user, st := newTestAPI(t)
+
+	created, err := st.CreateTransaction(context.Background(), user.ID, store.NewTransaction{
+		OccurredAt:       time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC),
+		AmountSatang:     money.Satang(12345),
+		Direction:        "expense",
+		CounterpartyName: "ร้านเก่า",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการไม่สำเร็จ: %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/transactions/"+created.ID.String(), nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d ต้องการ 200 (body: %s)", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "ร้านเก่า") {
+		t.Errorf("body ไม่มีข้อมูลรายการ: %s", rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"123.45"`) {
+		t.Errorf("amount ต้องเป็นข้อความ 123.45: %s", rec.Body.String())
+	}
+}
+
+func TestGetSingleTransactionReturns404WhenMissing(t *testing.T) {
+	router, _, _ := newTestAPI(t)
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/transactions/11111111-1111-1111-1111-111111111111", nil))
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d ต้องการ 404", rec.Code)
+	}
+}

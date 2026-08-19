@@ -460,3 +460,211 @@ func TestBulkUpdateRejectsCategoryFromAnotherUser(t *testing.T) {
 		t.Error("หมวดหมู่ของ Bob ถูกแก้ทั้งที่ต้องถูกปฏิเสธ")
 	}
 }
+
+// kind ของหมวดหมู่ต้องตรงกับ direction ของรายการเสมอ — ฟอร์มเดี่ยวฝั่ง frontend กรองให้แล้ว
+// แต่การกรองฝั่ง UI ไม่ใช่การบังคับใช้กฎ ต้องกันที่ store ซึ่งเป็นทางผ่านเดียวของทุกเส้นทาง
+func TestCreateTransactionRejectsCategoryOfWrongKind(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-kind-create", "ผู้ใช้")
+	incomeCat, err := s.CreateCategory(ctx, user.ID, "เงินเดือน", "income")
+	if err != nil {
+		t.Fatalf("สร้างหมวดหมู่ไม่สำเร็จ: %v", err)
+	}
+
+	_, err = s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+		CategoryID:   &incomeCat.ID,
+	})
+	if !errors.Is(err, ErrCategoryKindMismatch) {
+		t.Errorf("err = %v ต้องการ ErrCategoryKindMismatch", err)
+	}
+}
+
+func TestUpdateTransactionRejectsCategoryOfWrongKind(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-kind-update", "ผู้ใช้")
+	incomeCat, _ := s.CreateCategory(ctx, user.ID, "เงินเดือน", "income")
+	tx, err := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการไม่สำเร็จ: %v", err)
+	}
+
+	_, err = s.UpdateTransaction(ctx, user.ID, tx.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+		CategoryID:   &incomeCat.ID,
+	})
+	if !errors.Is(err, ErrCategoryKindMismatch) {
+		t.Errorf("err = %v ต้องการ ErrCategoryKindMismatch", err)
+	}
+}
+
+// เส้นทางที่เลี่ยงการกรองฝั่ง UI ได้ง่ายที่สุด เพราะ bulk bar ไม่รู้ direction ของแต่ละแถว
+func TestBulkUpdateRejectsCategoryOfWrongKind(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-kind-bulk", "ผู้ใช้")
+	incomeCat, _ := s.CreateCategory(ctx, user.ID, "เงินเดือน", "income")
+	expenseTx, _ := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+	})
+
+	_, err := s.BulkUpdateTransactions(ctx, user.ID, []uuid.UUID{expenseTx.ID},
+		BulkChange{SetCategory: true, CategoryID: &incomeCat.ID})
+	if !errors.Is(err, ErrCategoryKindMismatch) {
+		t.Errorf("err = %v ต้องการ ErrCategoryKindMismatch", err)
+	}
+
+	list, _ := s.ListTransactions(ctx, user.ID, TransactionFilter{})
+	if list[0].CategoryID != nil {
+		t.Error("รายการถูกแปะหมวดหมู่ผิดประเภททั้งที่ต้องถูกปฏิเสธ")
+	}
+}
+
+// ต้องไม่ไปบล็อกกรณีที่ถูกต้อง — kind ตรงกับ direction ยังทำได้ตามปกติ
+func TestBulkUpdateAllowsMatchingKind(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-kind-ok", "ผู้ใช้")
+	expenseCat, _ := s.CreateCategory(ctx, user.ID, "อาหาร", "expense")
+	tx, _ := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+	})
+
+	count, err := s.BulkUpdateTransactions(ctx, user.ID, []uuid.UUID{tx.ID},
+		BulkChange{SetCategory: true, CategoryID: &expenseCat.ID})
+	if err != nil {
+		t.Fatalf("แก้หลายรายการที่ kind ตรงกันต้องผ่าน แต่ได้ error: %v", err)
+	}
+	if count != 1 {
+		t.Errorf("count = %d ต้องการ 1", count)
+	}
+}
+
+// ล้างหมวดหมู่ (CategoryID เป็น nil) ต้องยังทำได้ ไม่ติดกฎ kind
+func TestBulkUpdateStillClearsCategory(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-kind-clear", "ผู้ใช้")
+	cat, _ := s.CreateCategory(ctx, user.ID, "อาหาร", "expense")
+	tx, _ := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+		CategoryID:   &cat.ID,
+	})
+
+	if _, err := s.BulkUpdateTransactions(ctx, user.ID, []uuid.UUID{tx.ID},
+		BulkChange{SetCategory: true, CategoryID: nil}); err != nil {
+		t.Fatalf("ล้างหมวดหมู่ต้องผ่าน แต่ได้ error: %v", err)
+	}
+}
+
+// หน้าแก้ไขต้องดึงรายการทีละรายการได้ ไม่ใช่ไปค้นจาก list ที่ถูกจำกัด 200 รายการล่าสุด
+// (ถ้าผู้ใช้กรองดูรายการเก่าแล้วกดแก้ รายการนั้นจะไม่อยู่ใน 200 ล่าสุด แล้วหาไม่เจอ)
+func TestGetTransaction(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-get-one", "ผู้ใช้")
+	created, err := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:       time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC),
+		AmountSatang:     money.Satang(12345),
+		Direction:        "expense",
+		CounterpartyName: "ร้านเก่า",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการไม่สำเร็จ: %v", err)
+	}
+
+	got, err := s.GetTransaction(ctx, user.ID, created.ID)
+	if err != nil {
+		t.Fatalf("ดึงรายการไม่สำเร็จ: %v", err)
+	}
+	if got.ID != created.ID {
+		t.Errorf("ID = %s ต้องการ %s", got.ID, created.ID)
+	}
+	if got.AmountSatang != money.Satang(12345) {
+		t.Errorf("AmountSatang = %d", got.AmountSatang)
+	}
+	if got.CounterpartyName != "ร้านเก่า" {
+		t.Errorf("CounterpartyName = %q", got.CounterpartyName)
+	}
+}
+
+func TestGetTransactionCannotReadOtherUsersRow(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	alice, _, _ := s.EnsureUser(ctx, "U-alice-get", "Alice")
+	bob, _, _ := s.EnsureUser(ctx, "U-bob-get", "Bob")
+
+	aliceTx, _ := s.CreateTransaction(ctx, alice.ID, NewTransaction{
+		OccurredAt:   time.Now().UTC(),
+		AmountSatang: money.Satang(999),
+		Direction:    "expense",
+		Note:         "ความลับของ Alice",
+	})
+
+	if _, err := s.GetTransaction(ctx, bob.ID, aliceTx.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Bob อ่านรายการของ Alice ได้ หรือได้ error ผิดชนิด: %v", err)
+	}
+}
+
+// พิสูจน์ปัญหาที่ทำให้ต้องมีเมธอดนี้: รายการที่เก่ากว่า 200 รายการล่าสุดต้องยังดึงได้
+func TestGetTransactionFindsRowBeyondDefaultListLimit(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	user, _, _ := s.EnsureUser(ctx, "U-beyond-limit", "ผู้ใช้")
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	oldest, err := s.CreateTransaction(ctx, user.ID, NewTransaction{
+		OccurredAt:   base,
+		AmountSatang: money.Satang(100),
+		Direction:    "expense",
+		Note:         "รายการเก่าสุด",
+	})
+	if err != nil {
+		t.Fatalf("สร้างรายการเก่าสุดไม่สำเร็จ: %v", err)
+	}
+	for i := 1; i <= defaultTransactionLimit; i++ {
+		if _, err := s.CreateTransaction(ctx, user.ID, NewTransaction{
+			OccurredAt:   base.AddDate(0, 0, i),
+			AmountSatang: money.Satang(100),
+			Direction:    "expense",
+		}); err != nil {
+			t.Fatalf("สร้างรายการที่ %d ไม่สำเร็จ: %v", i, err)
+		}
+	}
+
+	// ยืนยันก่อนว่า list ปกติมองไม่เห็นรายการเก่าสุดจริง ๆ
+	list, _ := s.ListTransactions(ctx, user.ID, TransactionFilter{})
+	for _, tx := range list {
+		if tx.ID == oldest.ID {
+			t.Fatal("เทสต์ตั้งสมมติฐานผิด — รายการเก่าสุดยังอยู่ใน list")
+		}
+	}
+
+	if _, err := s.GetTransaction(ctx, user.ID, oldest.ID); err != nil {
+		t.Errorf("ดึงรายการที่อยู่นอก 200 ล่าสุดไม่ได้: %v", err)
+	}
+}

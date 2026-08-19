@@ -105,6 +105,10 @@ func handleCreateTransaction(st *store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "category_id ไม่ถูกต้อง")
 			return
 		}
+		if errors.Is(err, store.ErrCategoryKindMismatch) {
+			writeError(w, http.StatusBadRequest, "ประเภทหมวดหมู่ไม่ตรงกับประเภทของรายการ")
+			return
+		}
 		if err != nil {
 			log.Printf("สร้างรายการไม่สำเร็จ: %v", err)
 			writeError(w, http.StatusInternalServerError, "ระบบขัดข้อง")
@@ -144,6 +148,35 @@ func handleListTransactions(st *store.Store) http.HandlerFunc {
 	}
 }
 
+func handleGetTransaction(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, ok := auth.UserFrom(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "ไม่พบผู้ใช้")
+			return
+		}
+
+		id, err := uuid.Parse(r.PathValue("id"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "id ไม่ถูกรูปแบบ")
+			return
+		}
+
+		tx, err := st.GetTransaction(r.Context(), user.ID, id)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "ไม่พบรายการนี้")
+			return
+		}
+		if err != nil {
+			log.Printf("อ่านรายการไม่สำเร็จ: %v", err)
+			writeError(w, http.StatusInternalServerError, "ระบบขัดข้อง")
+			return
+		}
+
+		writeJSON(w, http.StatusOK, transactionJSON(tx))
+	}
+}
+
 func handleUpdateTransaction(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, ok := auth.UserFrom(r.Context())
@@ -173,6 +206,10 @@ func handleUpdateTransaction(st *store.Store) http.HandlerFunc {
 		updated, err := st.UpdateTransaction(r.Context(), user.ID, id, newTx)
 		if errors.Is(err, store.ErrCategoryNotFound) {
 			writeError(w, http.StatusBadRequest, "category_id ไม่ถูกต้อง")
+			return
+		}
+		if errors.Is(err, store.ErrCategoryKindMismatch) {
+			writeError(w, http.StatusBadRequest, "ประเภทหมวดหมู่ไม่ตรงกับประเภทของรายการ")
 			return
 		}
 		if errors.Is(err, store.ErrNotFound) {
@@ -285,6 +322,10 @@ func handleBulkUpdateTransactions(st *store.Store) http.HandlerFunc {
 		updated, err := st.BulkUpdateTransactions(r.Context(), user.ID, ids, change)
 		if errors.Is(err, store.ErrCategoryNotFound) {
 			writeError(w, http.StatusBadRequest, "category_id ไม่ถูกต้อง")
+			return
+		}
+		if errors.Is(err, store.ErrCategoryKindMismatch) {
+			writeError(w, http.StatusBadRequest, "ประเภทหมวดหมู่ไม่ตรงกับประเภทของรายการ")
 			return
 		}
 		if errors.Is(err, store.ErrNotFound) {

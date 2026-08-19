@@ -22,6 +22,12 @@ var ErrNotFound = errors.New("store: ไม่พบรายการ")
 // ถ้าใช้ ErrNotFound ตัวเดียวกันทั้งคู่ handler ชั้น httpapi จะแยกสอง error นี้ไม่ได้เลย
 var ErrCategoryNotFound = errors.New("store: ไม่มีหมวดหมู่นี้")
 
+// ErrCategoryKindMismatch เกิดเมื่อเอาหมวดหมู่ kind=income ไปแปะรายการ direction=expense
+// (หรือกลับกัน) ฐานข้อมูลบังคับกฎนี้เองไม่ได้เพราะ kind อยู่คนละตารางกับ direction
+// ฝั่ง UI กรองตัวเลือกให้ตรงอยู่แล้ว แต่การกรองใน UI ไม่ใช่การบังคับใช้กฎ —
+// เส้นทาง bulk ส่ง id หลายรายการที่ direction ต่างกันได้ จึงต้องกันที่ชั้นนี้
+var ErrCategoryKindMismatch = errors.New("store: ประเภทหมวดหมู่ไม่ตรงกับประเภทของรายการ")
+
 type Transaction struct {
 	ID               uuid.UUID
 	OccurredAt       time.Time
@@ -61,28 +67,43 @@ func nullableUUID(id *uuid.UUID) any {
 	return *id
 }
 
-// verifyCategoryOwnership ยืนยันว่า categoryID (ถ้ามี) เป็นของ userID
-// ใช้ทั้งตอนสร้างและแก้รายการ เพื่อไม่ให้ผู้ใช้แปะรายการของตัวเองเข้ากับหมวดหมู่ของคนอื่น
-// คืน ErrCategoryNotFound ไม่บอกผู้โจมตีว่า id นั้นมีอยู่จริงแค่ไม่ใช่ของเขา
-func (s *Store) verifyCategoryOwnership(ctx context.Context, userID uuid.UUID, categoryID *uuid.UUID) error {
+// categoryKindOwnedBy คืน kind ของหมวดหมู่ที่เป็นของ userID เท่านั้น
+// คืน ErrCategoryNotFound ทั้งกรณีไม่มีจริงและกรณีเป็นของคนอื่น เพื่อไม่บอกผู้โจมตี
+// ว่า id นั้นมีอยู่จริงแค่ไม่ใช่ของเขา
+func (s *Store) categoryKindOwnedBy(ctx context.Context, userID, categoryID uuid.UUID) (string, error) {
+	var kind string
+	err := s.db.QueryRowContext(ctx,
+		"SELECT kind FROM categories WHERE id = $1 AND user_id = $2",
+		categoryID, userID).Scan(&kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrCategoryNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("store: ตรวจสอบหมวดหมู่ไม่สำเร็จ: %w", err)
+	}
+	return kind, nil
+}
+
+// verifyCategoryForDirection ยืนยันว่า categoryID (ถ้ามี) เป็นของ userID และ kind ตรงกับ
+// direction ของรายการ ใช้ทั้งตอนสร้างและแก้รายการทีละรายการ
+func (s *Store) verifyCategoryForDirection(
+	ctx context.Context, userID uuid.UUID, categoryID *uuid.UUID, direction string,
+) error {
 	if categoryID == nil {
 		return nil
 	}
-	var owned bool
-	err := s.db.QueryRowContext(ctx,
-		"SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1 AND user_id = $2)",
-		*categoryID, userID).Scan(&owned)
+	kind, err := s.categoryKindOwnedBy(ctx, userID, *categoryID)
 	if err != nil {
-		return fmt.Errorf("store: ตรวจสอบหมวดหมู่ไม่สำเร็จ: %w", err)
+		return err
 	}
-	if !owned {
-		return ErrCategoryNotFound
+	if kind != direction {
+		return ErrCategoryKindMismatch
 	}
 	return nil
 }
 
 func (s *Store) CreateTransaction(ctx context.Context, userID uuid.UUID, in NewTransaction) (Transaction, error) {
-	if err := s.verifyCategoryOwnership(ctx, userID, in.CategoryID); err != nil {
+	if err := s.verifyCategoryForDirection(ctx, userID, in.CategoryID, in.Direction); err != nil {
 		return Transaction{}, err
 	}
 
@@ -108,6 +129,37 @@ func (s *Store) CreateTransaction(ctx context.Context, userID uuid.UUID, in NewT
 		return Transaction{}, fmt.Errorf("store: สร้างรายการไม่สำเร็จ: %w", err)
 	}
 	return tx, nil
+}
+
+// GetTransaction ดึงรายการเดียวที่เป็นของ userID เท่านั้น
+//
+// มีไว้เพราะหน้าแก้ไขต้องหารายการจาก id ตรง ๆ ไม่ใช่ไปค้นในผลของ ListTransactions
+// ที่ถูกจำกัดจำนวนแถวไว้ — ถ้าผู้ใช้กรองดูรายการเก่าแล้วกดแก้ รายการนั้นจะไม่อยู่ใน
+// ชุดล่าสุดที่ list คืนมา แล้วหน้าแก้ไขจะบอกว่า "ไม่พบรายการนี้" ทั้งที่มันมีอยู่จริง
+func (s *Store) GetTransaction(ctx context.Context, userID, id uuid.UUID) (Transaction, error) {
+	var t Transaction
+	var amount int64
+	var categoryID uuid.NullUUID
+
+	err := s.db.QueryRowContext(ctx, `
+		SELECT id, occurred_at, amount_satang, direction, category_id,
+		       counterparty_name, note, source
+		FROM transactions
+		WHERE user_id = $1 AND id = $2`, userID, id).
+		Scan(&t.ID, &t.OccurredAt, &amount, &t.Direction,
+			&categoryID, &t.CounterpartyName, &t.Note, &t.Source)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Transaction{}, ErrNotFound
+	}
+	if err != nil {
+		return Transaction{}, fmt.Errorf("store: อ่านรายการไม่สำเร็จ: %w", err)
+	}
+	if categoryID.Valid {
+		catID := categoryID.UUID
+		t.CategoryID = &catID
+	}
+	t.AmountSatang = money.Satang(amount)
+	return t, nil
 }
 
 func (s *Store) ListTransactions(ctx context.Context, userID uuid.UUID, f TransactionFilter) ([]Transaction, error) {
@@ -166,7 +218,7 @@ func (s *Store) ListTransactions(ctx context.Context, userID uuid.UUID, f Transa
 // UpdateTransaction แก้รายการที่เป็นของ userID เท่านั้น
 // ถ้า id นั้นไม่มี หรือมีแต่เป็นของคนอื่น จะได้ ErrNotFound เหมือนกัน
 func (s *Store) UpdateTransaction(ctx context.Context, userID, id uuid.UUID, in NewTransaction) (Transaction, error) {
-	if err := s.verifyCategoryOwnership(ctx, userID, in.CategoryID); err != nil {
+	if err := s.verifyCategoryForDirection(ctx, userID, in.CategoryID, in.Direction); err != nil {
 		return Transaction{}, err
 	}
 
@@ -225,12 +277,6 @@ func (s *Store) BulkUpdateTransactions(ctx context.Context, userID uuid.UUID, id
 	if !change.SetCategory && !change.SetNote {
 		return 0, fmt.Errorf("store: ไม่ได้ระบุว่าจะแก้อะไร")
 	}
-	if change.SetCategory {
-		if err := s.verifyCategoryOwnership(ctx, userID, change.CategoryID); err != nil {
-			return 0, err
-		}
-	}
-
 	// id ซ้ำทำให้นับจำนวนแถวเพี้ยน จึงตัดออกก่อน
 	unique := make([]string, 0, len(ids))
 	seen := make(map[uuid.UUID]bool, len(ids))
@@ -240,6 +286,26 @@ func (s *Store) BulkUpdateTransactions(ctx context.Context, userID uuid.UUID, id
 		}
 		seen[id] = true
 		unique = append(unique, id.String())
+	}
+
+	if change.SetCategory && change.CategoryID != nil {
+		kind, err := s.categoryKindOwnedBy(ctx, userID, *change.CategoryID)
+		if err != nil {
+			return 0, err
+		}
+		// bulk เลือกได้ทั้งรายรับและรายจ่ายปนกัน หมวดหมู่เดียวจึงอาจไม่ตรงกับบางแถว
+		// ต้องตรวจทุกแถวก่อน ไม่ใช่แค่ตรวจตัวหมวดหมู่เหมือนเส้นทางทีละรายการ
+		var mismatched int
+		err = s.db.QueryRowContext(ctx, `
+			SELECT count(*) FROM transactions
+			WHERE user_id = $1 AND id = ANY($2::uuid[]) AND direction <> $3`,
+			userID, unique, kind).Scan(&mismatched)
+		if err != nil {
+			return 0, fmt.Errorf("store: ตรวจประเภทของรายการไม่สำเร็จ: %w", err)
+		}
+		if mismatched > 0 {
+			return 0, ErrCategoryKindMismatch
+		}
 	}
 
 	setClauses := []string{"updated_at = now()"}

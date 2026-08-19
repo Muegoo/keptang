@@ -23,8 +23,13 @@ export function ExportButtons({
       const a = document.createElement("a");
       a.href = url;
       a.download = filename;
+      // ต้องต่อเข้า DOM ก่อนคลิก บางเบราว์เซอร์ไม่ยิง event ให้ element ที่ลอยอยู่นอก document
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      // การดาวน์โหลดเริ่มแบบ asynchronous — ถ้า revoke ทันทีในจังหวะเดียวกัน
+      // บางเบราว์เซอร์จะยกเลิกไฟล์ที่กำลังโหลดทิ้ง จึงต้องรอให้พ้น task ปัจจุบันก่อน
+      setTimeout(() => URL.revokeObjectURL(url), 0);
       setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "ดาวน์โหลดไม่สำเร็จ");

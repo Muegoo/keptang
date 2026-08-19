@@ -47,6 +47,37 @@ func TestCORSAllowsConfiguredOrigin(t *testing.T) {
 	}
 }
 
+// เบราว์เซอร์ซ่อน response header ทุกตัวที่ไม่ได้อยู่ใน CORS-safelist จาก JavaScript
+// เว้นแต่ server ประกาศผ่าน Access-Control-Expose-Headers — Content-Disposition ไม่ได้อยู่ใน
+// safelist ถ้าไม่ประกาศ ฝั่งเว็บจะอ่านชื่อไฟล์ที่ /api/export ตั้งให้ไม่ได้เลย
+func TestCORSExposesContentDispositionForDownloads(t *testing.T) {
+	router := NewRouter(Deps{WebOrigin: "http://localhost:3000"})
+
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Header.Set("Origin", "http://localhost:3000")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if got := rec.Header().Get("Access-Control-Expose-Headers"); got != "Content-Disposition" {
+		t.Errorf("Access-Control-Expose-Headers = %q ต้องการ %q", got, "Content-Disposition")
+	}
+}
+
+// ถ้าไม่มี Vary: Origin แคชตัวกลางอาจเก็บ response ที่มี Access-Control-Allow-Origin
+// ของ origin หนึ่งไว้แล้วเสิร์ฟให้อีก origin หนึ่ง
+func TestCORSSetsVaryOrigin(t *testing.T) {
+	router := NewRouter(Deps{WebOrigin: "http://localhost:3000"})
+
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Header.Set("Origin", "http://localhost:3000")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if got := rec.Header().Get("Vary"); got != "Origin" {
+		t.Errorf("Vary = %q ต้องการ %q", got, "Origin")
+	}
+}
+
 func TestCORSRejectsUnknownOrigin(t *testing.T) {
 	router := NewRouter(Deps{WebOrigin: "http://localhost:3000"})
 

@@ -10,6 +10,20 @@ export class ApiError extends Error {
   }
 }
 
+// buildQuery ตัดค่าที่เป็น undefined ทิ้งก่อนสร้าง query string
+//
+// ห้ามส่ง object เข้า URLSearchParams ตรง ๆ เด็ดขาด เพราะมันแปลง undefined เป็น
+// สตริง "undefined" (ไม่ใช่ข้ามคีย์นั้นไป) ทำให้ได้ ?from=undefined ซึ่ง backend
+// พยายาม parse เป็น RFC3339 แล้วตอบ 400 กลับมา — เคยทำให้หน้ารายการพังทั้งหน้า
+function buildQuery(params: Record<string, string | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(key, value);
+  }
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
+
 async function apiFetch<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
@@ -47,11 +61,16 @@ export function createCategory(token: string, input: { name: string; kind: "inco
 }
 
 export function getTransactions(token: string, params: { from?: string; to?: string } = {}) {
-  const query = new URLSearchParams(params as Record<string, string>).toString();
   return apiFetch<{ transactions: Transaction[] }>(
     token,
-    `/api/transactions${query ? `?${query}` : ""}`,
+    `/api/transactions${buildQuery(params)}`,
   ).then((r) => r.transactions);
+}
+
+// ดึงรายการเดียวจาก id โดยตรง — ห้ามใช้ getTransactions() แล้วมา find() เอา
+// เพราะ list ถูกจำกัดจำนวนแถวไว้ รายการเก่าจะหาไม่เจอทั้งที่มีอยู่จริง
+export function getTransaction(token: string, id: string) {
+  return apiFetch<Transaction>(token, `/api/transactions/${id}`);
 }
 
 export function createTransaction(token: string, input: TransactionInput) {
@@ -90,8 +109,7 @@ export async function downloadExport(
   format: "csv" | "xlsx",
   params: { from?: string; to?: string } = {},
 ): Promise<{ blob: Blob; filename: string }> {
-  const query = new URLSearchParams({ format, ...params }).toString();
-  const res = await fetch(`${BASE_URL}/api/export?${query}`, {
+  const res = await fetch(`${BASE_URL}/api/export${buildQuery({ format, ...params })}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) {

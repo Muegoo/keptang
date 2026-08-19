@@ -42,6 +42,14 @@ export function TransactionForm({ mode, token, initial, onSaved }: Props) {
       .catch(() => {});
   }, [token]);
 
+  // ตัวเลือกหมวดหมู่ถูกกรองตาม direction — พอสลับ direction หมวดหมู่ที่เลือกไว้จะหายจาก
+  // select แต่ถ้าไม่ล้าง state ค่าเดิมจะยังถูกส่งไปทั้งที่ผู้ใช้มองไม่เห็นแล้ว
+  // (backend ปฏิเสธด้วย ErrCategoryKindMismatch แต่ผู้ใช้จะงงว่าทำไม)
+  function changeDirection(next: "income" | "expense") {
+    setDirection(next);
+    setCategoryId("");
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -108,7 +116,7 @@ export function TransactionForm({ mode, token, initial, onSaved }: Props) {
             type="radio"
             name="direction"
             checked={direction === "expense"}
-            onChange={() => setDirection("expense")}
+            onChange={() => changeDirection("expense")}
           />
           รายจ่าย
         </label>
@@ -117,7 +125,7 @@ export function TransactionForm({ mode, token, initial, onSaved }: Props) {
             type="radio"
             name="direction"
             checked={direction === "income"}
-            onChange={() => setDirection("income")}
+            onChange={() => changeDirection("income")}
           />
           รายรับ
         </label>

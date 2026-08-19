@@ -33,6 +33,7 @@ func NewRouter(deps Deps) http.Handler {
 	api.Handle("POST /api/categories", handleCreateCategory(deps.Store))
 	api.Handle("POST /api/transactions", handleCreateTransaction(deps.Store))
 	api.Handle("GET /api/transactions", handleListTransactions(deps.Store))
+	api.Handle("GET /api/transactions/{id}", handleGetTransaction(deps.Store))
 	api.Handle("PUT /api/transactions/{id}", handleUpdateTransaction(deps.Store))
 	api.Handle("DELETE /api/transactions/{id}", handleDeleteTransaction(deps.Store))
 	api.Handle("PATCH /api/transactions/bulk", handleBulkUpdateTransactions(deps.Store))
@@ -51,10 +52,16 @@ func NewRouter(deps Deps) http.Handler {
 func withCORS(allowedOrigin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
+		// คำตอบต่างกันตาม Origin ที่ส่งมา — ต้องบอกแคชตัวกลางไม่ให้เอาคำตอบของ origin หนึ่ง
+		// ไปเสิร์ฟให้อีก origin หนึ่ง ตั้งเสมอแม้ origin จะไม่ผ่านก็ตาม
+		w.Header().Set("Vary", "Origin")
 		if allowedOrigin != "" && origin == allowedOrigin {
 			w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			// เบราว์เซอร์ซ่อน header ที่ไม่อยู่ใน CORS-safelist จาก JavaScript
+			// ถ้าไม่ประกาศตัวนี้ ฝั่งเว็บอ่านชื่อไฟล์ที่ /api/export ตั้งให้ไม่ได้
+			w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
