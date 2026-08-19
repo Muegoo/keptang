@@ -1,6 +1,7 @@
 # slipjot
 
-> Status: in active development — Phase 1 (บันทึกมือ + export) ใช้งานได้ ส่วนสแกนสลิปยังไม่มี
+> Status: in active development — Phase 1 (บันทึกมือ + export, backend และ LIFF frontend) ใช้งานได้
+> ส่วนสแกนสลิปยังไม่มี
 
 ระบบบันทึกรายรับรายจ่ายที่ออกแบบมาให้คนที่ใช้จ่ายผ่านการโอนเงินเป็นหลัก
 เป้าหมายปลายทางคือแชร์สลิปเข้าไปแล้วระบบอ่านยอดกับชื่อให้เอง
@@ -14,17 +15,21 @@
 | บันทึก / แก้ / ลบรายการ | ✅ |
 | แก้หลายรายการพร้อมกัน | ✅ |
 | export CSV และ Excel | ✅ |
-| หน้าจอ LIFF | ⬜ ยังไม่เริ่ม |
+| หน้าจอ LIFF | ✅ |
 | สแกนสลิป | ⬜ ยังไม่เริ่ม |
 | หนี้ / งบ / dashboard / เป้าหมาย | ⬜ ยังไม่เริ่ม |
 
 ## รันในเครื่อง
 
 ```sh
-cp .env.example .env      # แล้วเติม LINE_CHANNEL_ID
+cp .env.example .env      # แล้วเติม LINE_CHANNEL_ID และ NEXT_PUBLIC_LIFF_ID
 docker compose up --build
 curl http://localhost:8080/healthz
+curl http://localhost:3000
 ```
+
+`NEXT_PUBLIC_LIFF_ID` ต้องเป็น LIFF ID จริงจาก LINE Developers Console ถึงจะล็อกอินผ่าน LIFF ได้
+จริง — ดูขั้นตอนสร้าง LIFF app แบบละเอียดและวิธีทดสอบผ่าน ngrok ใน [`frontend/README.md`](frontend/README.md)
 
 ## รันเทสต์
 
@@ -36,6 +41,8 @@ go test -p 1 ./...
 ```
 
 เทสต์ที่ต้องใช้ฐานข้อมูลจะถูกข้ามถ้าไม่ได้ตั้ง `TEST_DATABASE_URL`
+
+เทสต์ของ frontend: `cd frontend && npm test`
 
 ## API
 
