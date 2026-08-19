@@ -9,6 +9,12 @@ import (
 	"github.com/Muegoo/slipjot/backend/internal/config"
 	"github.com/Muegoo/slipjot/backend/internal/httpapi"
 	"github.com/Muegoo/slipjot/backend/internal/store"
+
+	// ฝังฐานข้อมูล timezone ไว้ในไบนารีเลย
+	// image alpine ไม่มี tzdata ทำให้ time.LoadLocation("Asia/Bangkok") พัง
+	// แล้วโค้ด export จะเงียบ ๆ ตกไปใช้ UTC ทำให้เวลาในไฟล์เพี้ยนไป 7 ชั่วโมง
+	// โดยไม่มี error ให้ใครเห็น
+	_ "time/tzdata"
 )
 
 func main() {
