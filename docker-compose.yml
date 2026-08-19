@@ -26,8 +26,13 @@ services:
         condition: service_healthy
 
   web:
-    build: ./frontend
-    env_file: ./frontend/.env.local
+    build:
+      context: ./frontend
+      # ค่าพวกนี้อ่านจากไฟล์ .env ที่ root (docker compose แทนค่า ${...} จากไฟล์นั้นให้อัตโนมัติ)
+      # ต้องส่งเป็น build arg เพราะ Next.js ฝังตัวแปร NEXT_PUBLIC_* ตอน build ไม่ใช่ตอนรัน
+      args:
+        NEXT_PUBLIC_LIFF_ID: ${NEXT_PUBLIC_LIFF_ID}
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
     ports:
       - "3000:3000"
     depends_on:
