@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Muegoo/slipjot/backend/internal/store"
+	"github.com/Muegoo/keptang/backend/internal/store"
 )
 
 // UserEnsurer คือส่วนของ store ที่ middleware ต้องใช้

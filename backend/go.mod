@@ -1,4 +1,4 @@
-module github.com/Muegoo/slipjot/backend
+module github.com/Muegoo/keptang/backend
 
 go 1.25.0
 

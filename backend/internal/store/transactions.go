@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Muegoo/slipjot/backend/internal/money"
+	"github.com/Muegoo/keptang/backend/internal/money"
 	"github.com/google/uuid"
 )
 

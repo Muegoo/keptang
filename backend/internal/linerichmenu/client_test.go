@@ -37,7 +37,7 @@ func TestCreateSendsMenuAndReturnsID(t *testing.T) {
 	c := newTestClient(t, api, data)
 	id, err := c.Create(context.Background(), Menu{
 		Size:        Size{Width: 2500, Height: 1686},
-		Name:        "slipjot",
+		Name:        "keptang",
 		ChatBarText: "เปิดแอป",
 		Areas: []Area{{
 			Bounds: Bounds{X: 0, Y: 0, Width: 2500, Height: 1686},

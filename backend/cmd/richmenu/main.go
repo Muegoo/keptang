@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Muegoo/slipjot/backend/internal/linerichmenu"
+	"github.com/Muegoo/keptang/backend/internal/linerichmenu"
 )
 
 func main() {

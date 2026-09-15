@@ -69,7 +69,7 @@ func TestLoadDefaultsWebOrigin(t *testing.T) {
 }
 
 func TestLoadReadsWebOrigin(t *testing.T) {
-	t.Setenv("WEB_ORIGIN", "https://slipjot.example.com")
+	t.Setenv("WEB_ORIGIN", "https://keptang.example.com")
 	t.Setenv("DATABASE_URL", "postgres://localhost/test")
 	t.Setenv("LINE_CHANNEL_ID", "1234567890")
 
@@ -77,7 +77,7 @@ func TestLoadReadsWebOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() คืน error: %v", err)
 	}
-	if cfg.WebOrigin != "https://slipjot.example.com" {
+	if cfg.WebOrigin != "https://keptang.example.com" {
 		t.Errorf("WebOrigin = %q", cfg.WebOrigin)
 	}
 }

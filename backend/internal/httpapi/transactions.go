@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Muegoo/slipjot/backend/internal/auth"
-	"github.com/Muegoo/slipjot/backend/internal/money"
-	"github.com/Muegoo/slipjot/backend/internal/store"
+	"github.com/Muegoo/keptang/backend/internal/auth"
+	"github.com/Muegoo/keptang/backend/internal/money"
+	"github.com/Muegoo/keptang/backend/internal/store"
 	"github.com/google/uuid"
 )
 

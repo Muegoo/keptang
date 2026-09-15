@@ -7,8 +7,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/Muegoo/slipjot/backend/internal/auth"
-	"github.com/Muegoo/slipjot/backend/internal/store"
+	"github.com/Muegoo/keptang/backend/internal/auth"
+	"github.com/Muegoo/keptang/backend/internal/store"
 )
 
 type Deps struct {

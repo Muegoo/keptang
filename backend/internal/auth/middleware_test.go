@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Muegoo/slipjot/backend/internal/store"
+	"github.com/Muegoo/keptang/backend/internal/store"
 	"github.com/google/uuid"
 )
 

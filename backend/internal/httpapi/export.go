@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Muegoo/slipjot/backend/internal/auth"
-	"github.com/Muegoo/slipjot/backend/internal/export"
-	"github.com/Muegoo/slipjot/backend/internal/store"
+	"github.com/Muegoo/keptang/backend/internal/auth"
+	"github.com/Muegoo/keptang/backend/internal/export"
+	"github.com/Muegoo/keptang/backend/internal/store"
 	"github.com/google/uuid"
 )
 
@@ -46,7 +46,7 @@ func handleExport(st *store.Store) http.HandlerFunc {
 			loc = time.UTC
 		}
 
-		filename := fmt.Sprintf("slipjot-%s.%s", time.Now().In(loc).Format("2006-01-02"), format)
+		filename := fmt.Sprintf("keptang-%s.%s", time.Now().In(loc).Format("2006-01-02"), format)
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 
 		if format == "csv" {

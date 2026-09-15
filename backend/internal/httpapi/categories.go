@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Muegoo/slipjot/backend/internal/auth"
-	"github.com/Muegoo/slipjot/backend/internal/store"
+	"github.com/Muegoo/keptang/backend/internal/auth"
+	"github.com/Muegoo/keptang/backend/internal/store"
 )
 
 func handleListCategories(st *store.Store) http.HandlerFunc {

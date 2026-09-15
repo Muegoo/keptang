@@ -82,7 +82,7 @@ describe("การสร้าง query string", () => {
     mockFetch.mockResolvedValueOnce(
       new Response("ok", {
         status: 200,
-        headers: { "Content-Disposition": 'attachment; filename="slipjot-2026-08-19.csv"' },
+        headers: { "Content-Disposition": 'attachment; filename="keptang-2026-08-19.csv"' },
       }),
     );
 
@@ -96,16 +96,16 @@ describe("การสร้าง query string", () => {
     mockFetch.mockResolvedValueOnce(
       new Response("ok", {
         status: 200,
-        headers: { "Content-Disposition": 'attachment; filename="slipjot-2026-08-19.csv"' },
+        headers: { "Content-Disposition": 'attachment; filename="keptang-2026-08-19.csv"' },
       }),
     );
     const withHeader = await downloadExport("fake-token", "csv");
-    expect(withHeader.filename).toBe("slipjot-2026-08-19.csv");
+    expect(withHeader.filename).toBe("keptang-2026-08-19.csv");
 
     // เบราว์เซอร์ซ่อน Content-Disposition ถ้า server ไม่ได้ประกาศ Access-Control-Expose-Headers
     // กรณีนั้นต้องได้ชื่อสำรองที่ยังมีนามสกุลถูกต้อง ไม่ใช่ undefined
     mockFetch.mockResolvedValueOnce(new Response("ok", { status: 200 }));
     const withoutHeader = await downloadExport("fake-token", "xlsx");
-    expect(withoutHeader.filename).toBe("slipjot.xlsx");
+    expect(withoutHeader.filename).toBe("keptang.xlsx");
   });
 });

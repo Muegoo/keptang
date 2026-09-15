@@ -2,16 +2,16 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: slipjot
-      POSTGRES_PASSWORD: slipjot
-      POSTGRES_DB: slipjot
+      POSTGRES_USER: keptang
+      POSTGRES_PASSWORD: keptang
+      POSTGRES_DB: keptang
     ports:
       - "5432:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ./db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U slipjot"]
+      test: ["CMD-SHELL", "pg_isready -U keptang"]
       interval: 5s
       timeout: 3s
       retries: 10

@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "slipjot",
+  title: "keptang",
   description: "บันทึกรายรับรายจ่าย",
 };
 

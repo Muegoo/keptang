@@ -117,6 +117,6 @@ export async function downloadExport(
     throw new ApiError(res.status, body.error ?? "ระบบขัดข้อง");
   }
   const disposition = res.headers.get("Content-Disposition") ?? "";
-  const filename = /filename="?([^"]+)"?/.exec(disposition)?.[1] ?? `slipjot.${format}`;
+  const filename = /filename="?([^"]+)"?/.exec(disposition)?.[1] ?? `keptang.${format}`;
   return { blob: await res.blob(), filename };
 }

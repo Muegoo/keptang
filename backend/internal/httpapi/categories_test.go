@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Muegoo/slipjot/backend/internal/store"
+	"github.com/Muegoo/keptang/backend/internal/store"
 )
 
 // newTestAPI สร้าง router ที่ต่อฐานข้อมูลจริง แต่ข้ามการตรวจ token

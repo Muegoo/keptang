@@ -1,4 +1,6 @@
-# slipjot
+# keptang
+
+> ชื่อมาจากคำว่า **เก็บตัง** — เก็บสลิปให้ แล้วเงินก็ถูกเก็บบันทึกไปด้วย
 
 > Status: in active development — Phase 1 (บันทึกมือ + export, backend และ LIFF frontend) ใช้งานได้
 > ส่วนสแกนสลิปยังไม่มี
@@ -36,7 +38,7 @@ curl http://localhost:3000
 ```sh
 docker compose up -d db
 cd backend
-export TEST_DATABASE_URL='postgres://slipjot:slipjot@localhost:5432/slipjot_test?sslmode=disable'
+export TEST_DATABASE_URL='postgres://keptang:keptang@localhost:5432/keptang_test?sslmode=disable'
 go test -p 1 ./...
 ```
 

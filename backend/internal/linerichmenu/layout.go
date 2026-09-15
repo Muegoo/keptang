@@ -17,7 +17,7 @@ type button struct {
 // layouts คือผังปุ่มที่รองรับ เรียงจากซ้ายไปขวา
 var layouts = map[string][]button{
 	"single": {
-		{label: "เปิด slipjot", path: ""},
+		{label: "เปิด keptang", path: ""},
 	},
 	"three": {
 		{label: "รายการ", path: "/transactions"},
@@ -58,8 +58,8 @@ func BuildMenu(layout, liffID string, size Size) (Menu, error) {
 	return Menu{
 		Size:        size,
 		Selected:    true,
-		Name:        "slipjot",
-		ChatBarText: "เปิด slipjot",
+		Name:        "keptang",
+		ChatBarText: "เปิด keptang",
 		Areas:       areas,
 	}, nil
 }

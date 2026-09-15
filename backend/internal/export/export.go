@@ -5,7 +5,7 @@ package export
 import (
 	"time"
 
-	"github.com/Muegoo/slipjot/backend/internal/money"
+	"github.com/Muegoo/keptang/backend/internal/money"
 )
 
 type Row struct {

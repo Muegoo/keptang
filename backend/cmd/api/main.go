@@ -5,10 +5,10 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/Muegoo/slipjot/backend/internal/auth"
-	"github.com/Muegoo/slipjot/backend/internal/config"
-	"github.com/Muegoo/slipjot/backend/internal/httpapi"
-	"github.com/Muegoo/slipjot/backend/internal/store"
+	"github.com/Muegoo/keptang/backend/internal/auth"
+	"github.com/Muegoo/keptang/backend/internal/config"
+	"github.com/Muegoo/keptang/backend/internal/httpapi"
+	"github.com/Muegoo/keptang/backend/internal/store"
 
 	// ฝังฐานข้อมูล timezone ไว้ในไบนารีเลย
 	// image alpine ไม่มี tzdata ทำให้ time.LoadLocation("Asia/Bangkok") พัง

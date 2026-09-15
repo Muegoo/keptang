@@ -8,6 +8,7 @@
 # รูปสลิปจริงของผู้ใช้ (เฟสหลัง) — มีชื่อและเลขบัญชีของคนอื่น
 uploads/
 testdata/slips-raw/
+example-slip/
 
 # Go
 *.exe
@@ -21,3 +22,8 @@ node_modules/
 
 # OS
 .DS_Store
+
+# spike-ocr — โค้ดทิ้ง เก็บแค่สคริปต์ ส่วนผล OCR มีชื่อ/เลขบัญชีจริง
+spike-ocr/.venv/
+spike-ocr/out/
+spike-ocr/tessdata/

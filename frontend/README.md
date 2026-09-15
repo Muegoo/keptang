@@ -1,6 +1,6 @@
-# slipjot frontend
+# keptang frontend
 
-> Status: in active development — กินสัญญา API ของ `slipjot/backend` (Phase 1 backend เสร็จแล้ว)
+> Status: in active development — กินสัญญา API ของ `keptang/backend` (Phase 1 backend เสร็จแล้ว)
 
 เว็บแอป Next.js ที่รันเป็น LIFF (LINE Front-end Framework) ในแอป LINE ให้ผู้ใช้จัดการหมวดหมู่
 บันทึก/แก้/ลบรายการรายรับรายจ่าย แก้หลายรายการพร้อมกัน และ export CSV/Excel
@@ -36,7 +36,7 @@ NEXT_PUBLIC_LIFF_ID=<LIFF ID จากขั้นตอนด้านบน>
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
 ```
 
-ถ้ารันผ่าน `docker compose up` จาก root ของ `slipjot/` แทน ให้ตั้งค่าเดียวกันนี้ใน `slipjot/.env`
+ถ้ารันผ่าน `docker compose up` จาก root ของ `keptang/` แทน ให้ตั้งค่าเดียวกันนี้ใน `keptang/.env`
 ที่ root ด้วย (`NEXT_PUBLIC_LIFF_ID`, `NEXT_PUBLIC_API_BASE_URL`) — Next.js ฝังตัวแปรพวกนี้ลง
 client bundle ตอน build เท่านั้น ไม่ใช่ตอน container รัน จึงต้องส่งผ่าน Docker build arg ที่อ่านจาก
 `.env` ที่ root ไม่ใช่ `.env.local` (ดู `docker-compose.yml`)
@@ -92,7 +92,7 @@ validation ของฟอร์ม) ตามที่ spec ของโปร�
 
 ## สถาปัตยกรรม
 
-เบราว์เซอร์เรียก Go API ของ `slipjot/backend` ตรง ๆ ข้าม origin ด้วย
+เบราว์เซอร์เรียก Go API ของ `keptang/backend` ตรง ๆ ข้าม origin ด้วย
 `Authorization: Bearer <LIFF ID token>` ไม่มี Next.js server proxy คั่นกลาง — ไม่มี
 state-management library (Redux/React Query ฯลฯ) ใช้ `useState`/`useEffect` ธรรมดา เพราะแอปมี
 ไม่กี่หน้าและ mutation ไม่ซับซ้อน
