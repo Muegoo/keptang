@@ -8,9 +8,12 @@ import (
 	"embed"
 	"fmt"
 	"sort"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
+
+const migrationLockID int64 = 748291045123456789
 
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
@@ -33,6 +36,9 @@ func Open(ctx context.Context, databaseURL string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: เปิดการเชื่อมต่อไม่สำเร็จ: %w", err)
 	}
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(10)
+	db.SetConnMaxLifetime(30 * time.Minute)
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("store: ติดต่อฐานข้อมูลไม่ได้: %w", err)
@@ -51,8 +57,24 @@ func (s *Store) Close() error { return s.db.Close() }
 // migrate รันไฟล์ .sql ใน migrations/ ตามลำดับชื่อ
 // ไฟล์ไหนรันไปแล้วถูกบันทึกใน schema_migrations จึงข้ามไป
 // แต่ละไฟล์รันใน transaction ของตัวเอง ถ้าพังกลางคันจะไม่ทิ้ง schema ค้างครึ่ง ๆ
+// ใช้ pg_advisory_lock บน connection เดียวกันเพื่อกัน race กรณีเปิดหลาย replica พร้อมกัน
 func migrate(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("store: เปิด connection สำหรับ migration ไม่สำเร็จ: %w", err)
+	}
+	defer conn.Close()
+
+	if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", migrationLockID); err != nil {
+		return fmt.Errorf("store: ล็อก migration ไม่สำเร็จ: %w", err)
+	}
+	defer func() {
+		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, _ = conn.ExecContext(unlockCtx, "SELECT pg_advisory_unlock($1)", migrationLockID)
+	}()
+
+	_, err = conn.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			name       text PRIMARY KEY,
 			applied_at timestamptz NOT NULL DEFAULT now()
@@ -74,7 +96,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 
 	for _, name := range names {
 		var alreadyApplied bool
-		err := db.QueryRowContext(ctx,
+		err := conn.QueryRowContext(ctx,
 			"SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE name = $1)", name).
 			Scan(&alreadyApplied)
 		if err != nil {
@@ -89,7 +111,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 			return fmt.Errorf("store: อ่านไฟล์ %s ไม่สำเร็จ: %w", name, err)
 		}
 
-		tx, err := db.BeginTx(ctx, nil)
+		tx, err := conn.BeginTx(ctx, nil)
 		if err != nil {
 			return fmt.Errorf("store: เริ่ม transaction สำหรับ %s ไม่สำเร็จ: %w", name, err)
 		}
@@ -109,7 +131,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// OpenForTest เปิดฐานข้อมูลแล้วล้างข้อมูลเดิมทิ้ง ใช้ในเทสต์เท่านั้น
+// OpenForTest เปิดฐานข้อมูลแล้วล้าง user และข้อมูลที่ผูกกับ user ใช้ในเทสต์เท่านั้น
 //
 // อยู่ที่นี่แทนที่จะเป็นไฟล์ _test.go เพราะ package อื่นก็ต้องใช้
 // แต่จงใจไม่ import "testing" เข้ามาในไฟล์ที่คอมไพล์ไปกับไบนารีจริง
@@ -119,7 +141,7 @@ func OpenForTest(ctx context.Context, databaseURL string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	// ลบ users แล้ว categories กับ transactions หายตามด้วย ON DELETE CASCADE
+	// ลบ users แล้วข้อมูลบัญชี รายการ กฎ และการตั้งค่าหายตามด้วย ON DELETE CASCADE
 	if _, err := s.db.ExecContext(ctx, "DELETE FROM users"); err != nil {
 		s.Close()
 		return nil, fmt.Errorf("store: ล้างข้อมูลเก่าไม่สำเร็จ: %w", err)

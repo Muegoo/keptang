@@ -24,13 +24,19 @@ func ParseBaht(s string) (Satang, error) {
 	}
 
 	whole, frac, hasFrac := strings.Cut(s, ".")
+	if whole == "" {
+		return 0, fmt.Errorf("money: จำนวนเงิน %q ไม่ถูกรูปแบบ", s)
+	}
+	if strings.HasPrefix(whole, "-") {
+		return 0, fmt.Errorf("money: จำนวนเงินติดลบไม่ได้ (%q)", s)
+	}
+	if !isASCIIDigits(whole) {
+		return 0, fmt.Errorf("money: จำนวนเงิน %q ไม่ถูกรูปแบบ", s)
+	}
 
 	baht, err := strconv.ParseInt(whole, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("money: จำนวนเงิน %q ไม่ถูกรูปแบบ", s)
-	}
-	if baht < 0 || strings.HasPrefix(whole, "-") {
-		return 0, fmt.Errorf("money: จำนวนเงินติดลบไม่ได้ (%q)", s)
+		return 0, fmt.Errorf("money: จำนวนเงิน %q ใหญ่เกินกว่าที่ระบบเก็บได้", s)
 	}
 
 	const maxBaht = math.MaxInt64 / 100
@@ -42,6 +48,9 @@ func ParseBaht(s string) (Satang, error) {
 	if hasFrac {
 		if len(frac) == 0 || len(frac) > 2 {
 			return 0, fmt.Errorf("money: ทศนิยมของ %q ต้องมี 1 หรือ 2 ตำแหน่ง", s)
+		}
+		if !isASCIIDigits(frac) {
+			return 0, fmt.Errorf("money: ทศนิยมของ %q ไม่ถูกรูปแบบ", s)
 		}
 		// เติมศูนย์ให้ครบสองตำแหน่ง "5" กลายเป็น "50" คือ 50 สตางค์
 		if len(frac) == 1 {
@@ -61,7 +70,28 @@ func ParseBaht(s string) (Satang, error) {
 	return Satang(total + satang), nil
 }
 
+func isASCIIDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // String แสดงจำนวนเงินเป็นบาทพร้อมทศนิยมสองตำแหน่งเสมอ
 func (s Satang) String() string {
-	return fmt.Sprintf("%d.%02d", int64(s)/100, int64(s)%100)
+	v := int64(s)
+	negative := v < 0
+	var magnitude uint64
+	if negative {
+		magnitude = uint64(-(v + 1)) + 1
+	} else {
+		magnitude = uint64(v)
+	}
+	formatted := fmt.Sprintf("%d.%02d", magnitude/100, magnitude%100)
+	if negative {
+		return "-" + formatted
+	}
+	return formatted
 }

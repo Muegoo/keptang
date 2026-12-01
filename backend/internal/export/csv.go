@@ -25,9 +25,9 @@ func WriteCSV(w io.Writer, rows []Row, loc *time.Location) error {
 		record := []string{
 			r.OccurredAt.In(loc).Format(dateLayout),
 			directionLabel(r.Direction),
-			r.Category,
-			r.Counterparty,
-			r.Note,
+			sanitizeCSVCell(r.Category),
+			sanitizeCSVCell(r.Counterparty),
+			sanitizeCSVCell(r.Note),
 			r.AmountSatang.String(),
 		}
 		if err := writer.Write(record); err != nil {
@@ -40,4 +40,17 @@ func WriteCSV(w io.Writer, rows []Row, loc *time.Location) error {
 		return fmt.Errorf("export: ปิดไฟล์ CSV ไม่สำเร็จ: %w", err)
 	}
 	return nil
+}
+
+// sanitizeCSVCell ป้องกัน CSV Formula Injection (CWE-1236) เมื่อเปิดไฟล์ใน Excel
+func sanitizeCSVCell(s string) string {
+	if s == "" {
+		return s
+	}
+	switch s[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + s
+	default:
+		return s
+	}
 }

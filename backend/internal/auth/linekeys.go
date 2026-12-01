@@ -33,13 +33,16 @@ type LineKeySource struct {
 	// หรือแบน IP ซึ่งพัง login ของผู้ใช้จริงทุกคน
 	minRefetchInterval time.Duration
 
-	mu   sync.Mutex
+	mu   sync.RWMutex
 	keys map[string]crypto.PublicKey
 	// fetchedAt คือเวลาที่ดึงกุญแจสำเร็จครั้งล่าสุด ใช้ตัดสินว่า cache ยังสดอยู่ไหม
 	fetchedAt time.Time
 	// lastAttempt คือเวลาที่ "พยายาม" ดึงครั้งล่าสุด ไม่ว่าจะสำเร็จหรือล้มเหลว
 	// แยกจาก fetchedAt เพื่อให้ cooldown มีผลแม้ตอนที่ LINE ตอบ error ต่อเนื่อง
 	lastAttempt time.Time
+	// refreshing ใช้รวมคำขอดึง JWKS ที่เข้ามาพร้อมกันให้ยิงออกไปแค่ครั้งเดียวโดยไม่ถือ lock ค้างตอนรอ HTTP
+	refreshing chan struct{}
+	refreshErr error
 }
 
 func NewLineKeySource() *LineKeySource {
@@ -58,65 +61,112 @@ func NewLineKeySource() *LineKeySource {
 // แต่ถ้าเพิ่งพยายามดึงไปเมื่อไม่นานนี้ (ยังอยู่ใน cooldown) จะปฏิเสธทันที
 // โดยไม่ยิงซ้ำ กัน kid ปลอมจากผู้โจมตีที่ไม่มี token ก็ยัดใส่ PublicKey ได้
 func (s *LineKeySource) PublicKey(ctx context.Context, kid string) (crypto.PublicKey, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	fresh := s.now().Sub(s.fetchedAt) < s.ttl
-	if fresh {
+	s.mu.RLock()
+	if s.now().Sub(s.fetchedAt) < s.ttl {
 		if key, ok := s.keys[kid]; ok {
+			s.mu.RUnlock()
 			return key, nil
 		}
 	}
+	s.mu.RUnlock()
 
-	withinCooldown := !s.lastAttempt.IsZero() && s.now().Sub(s.lastAttempt) < s.minRefetchInterval
-	if withinCooldown {
-		return nil, fmt.Errorf("auth: ไม่พบ public key สำหรับ kid %q", kid)
-	}
+	for {
+		s.mu.Lock()
+		if s.now().Sub(s.fetchedAt) < s.ttl {
+			if key, ok := s.keys[kid]; ok {
+				s.mu.Unlock()
+				return key, nil
+			}
+		}
 
-	if err := s.refresh(ctx); err != nil {
-		return nil, err
+		if ch := s.refreshing; ch != nil {
+			s.mu.Unlock()
+			select {
+			case <-ch:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+			s.mu.RLock()
+			key, ok := s.keys[kid]
+			err := s.refreshErr
+			s.mu.RUnlock()
+			if ok {
+				return key, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			return nil, fmt.Errorf("auth: ไม่พบ public key สำหรับ kid %q", kid)
+		}
+
+		withinCooldown := !s.lastAttempt.IsZero() && s.now().Sub(s.lastAttempt) < s.minRefetchInterval
+		if withinCooldown {
+			s.mu.Unlock()
+			return nil, fmt.Errorf("auth: ไม่พบ public key สำหรับ kid %q", kid)
+		}
+
+		// บันทึกว่า "พยายามแล้ว" ก่อนยิง request จริง เพื่อให้ cooldown นับรวม
+		// ทั้งกรณีสำเร็จและล้มเหลว และปลด lock ระหว่างรอ HTTP
+		s.lastAttempt = s.now()
+		ch := make(chan struct{})
+		s.refreshing = ch
+		s.refreshErr = nil
+		s.mu.Unlock()
+
+		keys, err := s.fetchKeys()
+
+		s.mu.Lock()
+		if err == nil {
+			s.keys = keys
+			s.fetchedAt = s.now()
+		}
+		s.refreshErr = err
+		s.refreshing = nil
+		close(ch)
+		key, ok := s.keys[kid]
+		s.mu.Unlock()
+
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, fmt.Errorf("auth: ไม่พบ public key สำหรับ kid %q", kid)
+		}
+		return key, nil
 	}
-	key, ok := s.keys[kid]
-	if !ok {
-		return nil, fmt.Errorf("auth: ไม่พบ public key สำหรับ kid %q", kid)
-	}
-	return key, nil
 }
 
-// refresh ต้องถูกเรียกขณะถือ s.mu อยู่แล้ว
-func (s *LineKeySource) refresh(ctx context.Context) error {
-	// บันทึกว่า "พยายามแล้ว" ก่อนยิง request จริง เพื่อให้ cooldown นับรวม
-	// ทั้งกรณีสำเร็จและล้มเหลว ไม่งั้น upstream ที่ตอบ error ต่อเนื่องจะหลุด cooldown ทุกครั้ง
-	s.lastAttempt = s.now()
+// fetchKeys ยิงขอ JWKS ด้วย detached context เพื่อไม่ให้ client ที่ตัดการเชื่อมต่อกลางคัน
+// ยกเลิกคำขอที่แชร์กันและทำให้ cooldown 60 วินาทีล็อกผู้ใช้คนอื่นไปด้วย
+func (s *LineKeySource) fetchKeys() (map[string]crypto.PublicKey, error) {
+	timeout := 5 * time.Second
+	if s.client != nil && s.client.Timeout > 0 {
+		timeout = s.client.Timeout
+	}
+	fetchCtx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url, nil)
+	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, s.url, nil)
 	if err != nil {
-		return fmt.Errorf("auth: สร้าง request ขอ public key ไม่สำเร็จ: %w", err)
+		return nil, fmt.Errorf("auth: สร้าง request ขอ public key ไม่สำเร็จ: %w", err)
 	}
 
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("auth: ขอ public key จาก LINE ไม่สำเร็จ: %w", err)
+		return nil, fmt.Errorf("auth: ขอ public key จาก LINE ไม่สำเร็จ: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("auth: LINE ตอบรหัส %d ตอนขอ public key", resp.StatusCode)
+		return nil, fmt.Errorf("auth: LINE ตอบรหัส %d ตอนขอ public key", resp.StatusCode)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return fmt.Errorf("auth: อ่านคำตอบ public key ไม่สำเร็จ: %w", err)
+		return nil, fmt.Errorf("auth: อ่านคำตอบ public key ไม่สำเร็จ: %w", err)
 	}
 
-	keys, err := parseJWKS(body)
-	if err != nil {
-		return err
-	}
-
-	s.keys = keys
-	s.fetchedAt = s.now()
-	return nil
+	return parseJWKS(body)
 }
 
 // parseJWKS แปลงเอกสาร JWKS เป็นแผนที่ kid → public key

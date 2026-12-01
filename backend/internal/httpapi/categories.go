@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -50,7 +49,7 @@ func handleCreateCategory(st *store.Store) http.HandlerFunc {
 			Name string `json:"name"`
 			Kind string `json:"kind"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if err := decodeJSONBody(w, r, &body, singleJSONLimit); err != nil {
 			writeError(w, http.StatusBadRequest, "อ่าน JSON ไม่ได้")
 			return
 		}

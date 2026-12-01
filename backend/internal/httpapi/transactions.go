@@ -24,6 +24,10 @@ type transactionInput struct {
 	CategoryID       *string   `json:"category_id"`
 	CounterpartyName string    `json:"counterparty_name"`
 	Note             string    `json:"note"`
+	AccountID        *string   `json:"account_id"`
+	ToAccountID      *string   `json:"to_account_id"`
+	Source           string    `json:"source"`
+	RememberCategory bool      `json:"remember_category"`
 }
 
 // toNewTransaction ตรวจความถูกต้องแล้วแปลงเป็นโครงสร้างที่ store รับ
@@ -31,15 +35,15 @@ func (in transactionInput) toNewTransaction() (store.NewTransaction, string) {
 	if in.OccurredAt.IsZero() {
 		return store.NewTransaction{}, "ต้องระบุ occurred_at"
 	}
-	if in.Direction != "income" && in.Direction != "expense" {
-		return store.NewTransaction{}, "direction ต้องเป็น income หรือ expense"
+	if in.Direction != "income" && in.Direction != "expense" && in.Direction != "transfer" {
+		return store.NewTransaction{}, "direction ต้องเป็น income, expense หรือ transfer"
 	}
 
 	amount, err := money.ParseBaht(in.Amount)
 	if err != nil {
 		return store.NewTransaction{}, "amount ไม่ถูกรูปแบบ ต้องเป็นเลขบาททศนิยมไม่เกินสองตำแหน่ง"
 	}
-	if amount == 0 {
+	if amount == 0 || int64(amount) > store.MaxSafeSatang {
 		return store.NewTransaction{}, "amount ต้องมากกว่าศูนย์"
 	}
 
@@ -51,6 +55,17 @@ func (in transactionInput) toNewTransaction() (store.NewTransaction, string) {
 		}
 		categoryID = &parsed
 	}
+	accountID, problem := parseOptionalUUID(in.AccountID, "account_id")
+	if problem != "" {
+		return store.NewTransaction{}, problem
+	}
+	toAccountID, problem := parseOptionalUUID(in.ToAccountID, "to_account_id")
+	if problem != "" {
+		return store.NewTransaction{}, problem
+	}
+	if in.Source != "" && in.Source != "manual" && in.Source != "document" {
+		return store.NewTransaction{}, "source ต้องเป็น manual หรือ document"
+	}
 
 	return store.NewTransaction{
 		OccurredAt:       in.OccurredAt.UTC(),
@@ -59,7 +74,22 @@ func (in transactionInput) toNewTransaction() (store.NewTransaction, string) {
 		CategoryID:       categoryID,
 		CounterpartyName: in.CounterpartyName,
 		Note:             in.Note,
+		AccountID:        accountID,
+		ToAccountID:      toAccountID,
+		Source:           in.Source,
+		RememberCategory: in.RememberCategory,
 	}, ""
+}
+
+func parseOptionalUUID(raw *string, field string) (*uuid.UUID, string) {
+	if raw == nil || *raw == "" {
+		return nil, ""
+	}
+	id, err := uuid.Parse(*raw)
+	if err != nil {
+		return nil, field + " ไม่ถูกรูปแบบ"
+	}
+	return &id, ""
 }
 
 // transactionJSON แปลงรายการเป็น JSON โดยส่ง amount กลับเป็นข้อความเสมอ
@@ -73,9 +103,17 @@ func transactionJSON(t store.Transaction) map[string]any {
 		"note":              t.Note,
 		"source":            t.Source,
 		"category_id":       nil,
+		"account_id":        nil,
+		"to_account_id":     nil,
 	}
 	if t.CategoryID != nil {
 		out["category_id"] = t.CategoryID.String()
+	}
+	if t.AccountID != nil {
+		out["account_id"] = t.AccountID.String()
+	}
+	if t.ToAccountID != nil {
+		out["to_account_id"] = t.ToAccountID.String()
 	}
 	return out
 }
@@ -89,7 +127,7 @@ func handleCreateTransaction(st *store.Store) http.HandlerFunc {
 		}
 
 		var in transactionInput
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		if err := decodeJSONBody(w, r, &in, singleJSONLimit); err != nil {
 			writeError(w, http.StatusBadRequest, "อ่าน JSON ไม่ได้")
 			return
 		}
@@ -107,6 +145,22 @@ func handleCreateTransaction(st *store.Store) http.HandlerFunc {
 		}
 		if errors.Is(err, store.ErrCategoryKindMismatch) {
 			writeError(w, http.StatusBadRequest, "ประเภทหมวดหมู่ไม่ตรงกับประเภทของรายการ")
+			return
+		}
+		if errors.Is(err, store.ErrInsufficientFunds) {
+			writeError(w, http.StatusConflict, "ยอดเงินในบัญชีไม่เพียงพอ")
+			return
+		}
+		if errors.Is(err, store.ErrOverflow) {
+			writeError(w, http.StatusConflict, "ยอดรวมบัญชีเกินขอบเขต")
+			return
+		}
+		if errors.Is(err, store.ErrInvalidRule) {
+			writeError(w, http.StatusBadRequest, "remember_category ไม่ถูกต้อง")
+			return
+		}
+		if errors.Is(err, store.ErrInvalidAccount) {
+			writeError(w, http.StatusBadRequest, "บัญชีหรือยอดเงินไม่ถูกต้อง")
 			return
 		}
 		if err != nil {
@@ -192,7 +246,7 @@ func handleUpdateTransaction(st *store.Store) http.HandlerFunc {
 		}
 
 		var in transactionInput
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		if err := decodeJSONBody(w, r, &in, singleJSONLimit); err != nil {
 			writeError(w, http.StatusBadRequest, "อ่าน JSON ไม่ได้")
 			return
 		}
@@ -214,6 +268,22 @@ func handleUpdateTransaction(st *store.Store) http.HandlerFunc {
 		}
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "ไม่พบรายการนี้")
+			return
+		}
+		if errors.Is(err, store.ErrInsufficientFunds) {
+			writeError(w, http.StatusConflict, "ยอดเงินในบัญชีไม่เพียงพอ")
+			return
+		}
+		if errors.Is(err, store.ErrOverflow) {
+			writeError(w, http.StatusConflict, "ยอดรวมบัญชีเกินขอบเขต")
+			return
+		}
+		if errors.Is(err, store.ErrInvalidRule) {
+			writeError(w, http.StatusBadRequest, "remember_category ไม่ถูกต้อง")
+			return
+		}
+		if errors.Is(err, store.ErrInvalidAccount) {
+			writeError(w, http.StatusBadRequest, "บัญชีหรือยอดเงินไม่ถูกต้อง")
 			return
 		}
 		if err != nil {
@@ -245,6 +315,14 @@ func handleDeleteTransaction(st *store.Store) http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "ไม่พบรายการนี้")
 			return
 		}
+		if errors.Is(err, store.ErrInsufficientFunds) {
+			writeError(w, http.StatusConflict, "ยอดเงินในบัญชีไม่เพียงพอ")
+			return
+		}
+		if errors.Is(err, store.ErrOverflow) {
+			writeError(w, http.StatusConflict, "ยอดรวมบัญชีเกินขอบเขต")
+			return
+		}
 		if err != nil {
 			log.Printf("ลบรายการไม่สำเร็จ: %v", err)
 			writeError(w, http.StatusInternalServerError, "ระบบขัดข้อง")
@@ -274,7 +352,7 @@ func handleBulkUpdateTransactions(st *store.Store) http.HandlerFunc {
 				Note       *string         `json:"note"`
 			} `json:"set"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if err := decodeJSONBody(w, r, &body, singleJSONLimit); err != nil {
 			writeError(w, http.StatusBadRequest, "อ่าน JSON ไม่ได้")
 			return
 		}

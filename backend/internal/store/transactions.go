@@ -37,6 +37,8 @@ type Transaction struct {
 	CounterpartyName string
 	Note             string
 	Source           string
+	AccountID        *uuid.UUID
+	ToAccountID      *uuid.UUID
 }
 
 type NewTransaction struct {
@@ -46,6 +48,10 @@ type NewTransaction struct {
 	CategoryID       *uuid.UUID
 	CounterpartyName string
 	Note             string
+	AccountID        *uuid.UUID
+	ToAccountID      *uuid.UUID
+	Source           string
+	RememberCategory bool
 }
 
 // TransactionFilter ค่าที่เป็นศูนย์แปลว่าไม่กรองด้วยเงื่อนไขนั้น
@@ -71,8 +77,12 @@ func nullableUUID(id *uuid.UUID) any {
 // คืน ErrCategoryNotFound ทั้งกรณีไม่มีจริงและกรณีเป็นของคนอื่น เพื่อไม่บอกผู้โจมตี
 // ว่า id นั้นมีอยู่จริงแค่ไม่ใช่ของเขา
 func (s *Store) categoryKindOwnedBy(ctx context.Context, userID, categoryID uuid.UUID) (string, error) {
+	return categoryKindOwnedByConn(ctx, s.db, userID, categoryID)
+}
+
+func categoryKindOwnedByConn(ctx context.Context, db dbConn, userID, categoryID uuid.UUID) (string, error) {
 	var kind string
-	err := s.db.QueryRowContext(ctx,
+	err := db.QueryRowContext(ctx,
 		"SELECT kind FROM categories WHERE id = $1 AND user_id = $2",
 		categoryID, userID).Scan(&kind)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -89,10 +99,14 @@ func (s *Store) categoryKindOwnedBy(ctx context.Context, userID, categoryID uuid
 func (s *Store) verifyCategoryForDirection(
 	ctx context.Context, userID uuid.UUID, categoryID *uuid.UUID, direction string,
 ) error {
+	return verifyCategoryForDirectionConn(ctx, s.db, userID, categoryID, direction)
+}
+
+func verifyCategoryForDirectionConn(ctx context.Context, db dbConn, userID uuid.UUID, categoryID *uuid.UUID, direction string) error {
 	if categoryID == nil {
 		return nil
 	}
-	kind, err := s.categoryKindOwnedBy(ctx, userID, *categoryID)
+	kind, err := categoryKindOwnedByConn(ctx, db, userID, *categoryID)
 	if err != nil {
 		return err
 	}
@@ -103,32 +117,7 @@ func (s *Store) verifyCategoryForDirection(
 }
 
 func (s *Store) CreateTransaction(ctx context.Context, userID uuid.UUID, in NewTransaction) (Transaction, error) {
-	if err := s.verifyCategoryForDirection(ctx, userID, in.CategoryID, in.Direction); err != nil {
-		return Transaction{}, err
-	}
-
-	tx := Transaction{
-		OccurredAt:       in.OccurredAt,
-		AmountSatang:     in.AmountSatang,
-		Direction:        in.Direction,
-		CategoryID:       in.CategoryID,
-		CounterpartyName: in.CounterpartyName,
-		Note:             in.Note,
-		Source:           "manual",
-	}
-
-	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO transactions
-			(user_id, occurred_at, amount_satang, direction, category_id, counterparty_name, note)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		RETURNING id`,
-		userID, in.OccurredAt, int64(in.AmountSatang), in.Direction,
-		nullableUUID(in.CategoryID), in.CounterpartyName, in.Note,
-	).Scan(&tx.ID)
-	if err != nil {
-		return Transaction{}, fmt.Errorf("store: สร้างรายการไม่สำเร็จ: %w", err)
-	}
-	return tx, nil
+	return s.createTransaction(ctx, userID, in)
 }
 
 // GetTransaction ดึงรายการเดียวที่เป็นของ userID เท่านั้น
@@ -139,15 +128,15 @@ func (s *Store) CreateTransaction(ctx context.Context, userID uuid.UUID, in NewT
 func (s *Store) GetTransaction(ctx context.Context, userID, id uuid.UUID) (Transaction, error) {
 	var t Transaction
 	var amount int64
-	var categoryID uuid.NullUUID
+	var categoryID, accountID, toAccountID uuid.NullUUID
 
 	err := s.db.QueryRowContext(ctx, `
 		SELECT id, occurred_at, amount_satang, direction, category_id,
-		       counterparty_name, note, source
+		       counterparty_name, note, source, account_id, to_account_id
 		FROM transactions
 		WHERE user_id = $1 AND id = $2`, userID, id).
 		Scan(&t.ID, &t.OccurredAt, &amount, &t.Direction,
-			&categoryID, &t.CounterpartyName, &t.Note, &t.Source)
+			&categoryID, &t.CounterpartyName, &t.Note, &t.Source, &accountID, &toAccountID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Transaction{}, ErrNotFound
 	}
@@ -157,6 +146,14 @@ func (s *Store) GetTransaction(ctx context.Context, userID, id uuid.UUID) (Trans
 	if categoryID.Valid {
 		catID := categoryID.UUID
 		t.CategoryID = &catID
+	}
+	if accountID.Valid {
+		value := accountID.UUID
+		t.AccountID = &value
+	}
+	if toAccountID.Valid {
+		value := toAccountID.UUID
+		t.ToAccountID = &value
 	}
 	t.AmountSatang = money.Satang(amount)
 	return t, nil
@@ -179,7 +176,7 @@ func (s *Store) ListTransactions(ctx context.Context, userID uuid.UUID, f Transa
 
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, occurred_at, amount_satang, direction, category_id,
-		       counterparty_name, note, source
+		       counterparty_name, note, source, account_id, to_account_id
 		FROM transactions
 		WHERE user_id = $1
 		  AND ($2::timestamptz IS NULL OR occurred_at >= $2)
@@ -197,14 +194,22 @@ func (s *Store) ListTransactions(ctx context.Context, userID uuid.UUID, f Transa
 		var amount int64
 		// category_id เป็น NULL ได้ จึงต้องรับผ่าน NullUUID
 		// scan ลง **uuid.UUID ตรง ๆ ไม่ได้ database/sql ไม่รองรับ
-		var categoryID uuid.NullUUID
+		var categoryID, accountID, toAccountID uuid.NullUUID
 		if err := rows.Scan(&t.ID, &t.OccurredAt, &amount, &t.Direction,
-			&categoryID, &t.CounterpartyName, &t.Note, &t.Source); err != nil {
+			&categoryID, &t.CounterpartyName, &t.Note, &t.Source, &accountID, &toAccountID); err != nil {
 			return nil, fmt.Errorf("store: อ่านแถวรายการไม่สำเร็จ: %w", err)
 		}
 		if categoryID.Valid {
 			id := categoryID.UUID
 			t.CategoryID = &id
+		}
+		if accountID.Valid {
+			value := accountID.UUID
+			t.AccountID = &value
+		}
+		if toAccountID.Valid {
+			value := toAccountID.UUID
+			t.ToAccountID = &value
 		}
 		t.AmountSatang = money.Satang(amount)
 		list = append(list, t)
@@ -218,41 +223,7 @@ func (s *Store) ListTransactions(ctx context.Context, userID uuid.UUID, f Transa
 // UpdateTransaction แก้รายการที่เป็นของ userID เท่านั้น
 // ถ้า id นั้นไม่มี หรือมีแต่เป็นของคนอื่น จะได้ ErrNotFound เหมือนกัน
 func (s *Store) UpdateTransaction(ctx context.Context, userID, id uuid.UUID, in NewTransaction) (Transaction, error) {
-	if err := s.verifyCategoryForDirection(ctx, userID, in.CategoryID, in.Direction); err != nil {
-		return Transaction{}, err
-	}
-
-	tx := Transaction{
-		ID:               id,
-		OccurredAt:       in.OccurredAt,
-		AmountSatang:     in.AmountSatang,
-		Direction:        in.Direction,
-		CategoryID:       in.CategoryID,
-		CounterpartyName: in.CounterpartyName,
-		Note:             in.Note,
-	}
-
-	err := s.db.QueryRowContext(ctx, `
-		UPDATE transactions SET
-			occurred_at = $3,
-			amount_satang = $4,
-			direction = $5,
-			category_id = $6,
-			counterparty_name = $7,
-			note = $8,
-			updated_at = now()
-		WHERE user_id = $1 AND id = $2
-		RETURNING source`,
-		userID, id, in.OccurredAt, int64(in.AmountSatang), in.Direction,
-		nullableUUID(in.CategoryID), in.CounterpartyName, in.Note,
-	).Scan(&tx.Source)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Transaction{}, ErrNotFound
-	}
-	if err != nil {
-		return Transaction{}, fmt.Errorf("store: แก้รายการไม่สำเร็จ: %w", err)
-	}
-	return tx, nil
+	return s.updateTransaction(ctx, userID, id, in)
 }
 
 // BulkChange บอกว่าจะแก้ฟิลด์ไหนบ้าง
@@ -287,16 +258,21 @@ func (s *Store) BulkUpdateTransactions(ctx context.Context, userID uuid.UUID, id
 		seen[id] = true
 		unique = append(unique, id.String())
 	}
+	tx, err := beginFinancialWrite(ctx, s.db, userID)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
 
 	if change.SetCategory && change.CategoryID != nil {
-		kind, err := s.categoryKindOwnedBy(ctx, userID, *change.CategoryID)
+		kind, err := categoryKindOwnedByConn(ctx, tx, userID, *change.CategoryID)
 		if err != nil {
 			return 0, err
 		}
 		// bulk เลือกได้ทั้งรายรับและรายจ่ายปนกัน หมวดหมู่เดียวจึงอาจไม่ตรงกับบางแถว
 		// ต้องตรวจทุกแถวก่อน ไม่ใช่แค่ตรวจตัวหมวดหมู่เหมือนเส้นทางทีละรายการ
 		var mismatched int
-		err = s.db.QueryRowContext(ctx, `
+		err = tx.QueryRowContext(ctx, `
 			SELECT count(*) FROM transactions
 			WHERE user_id = $1 AND id = ANY($2::uuid[]) AND direction <> $3`,
 			userID, unique, kind).Scan(&mismatched)
@@ -323,12 +299,6 @@ func (s *Store) BulkUpdateTransactions(ctx context.Context, userID uuid.UUID, id
 		nextArg++
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("store: เริ่ม transaction ไม่สำเร็จ: %w", err)
-	}
-	defer tx.Rollback()
-
 	query := fmt.Sprintf(`
 		UPDATE transactions SET %s
 		WHERE user_id = $1 AND id = ANY($2::uuid[])`,
@@ -354,18 +324,5 @@ func (s *Store) BulkUpdateTransactions(ctx context.Context, userID uuid.UUID, id
 }
 
 func (s *Store) DeleteTransaction(ctx context.Context, userID, id uuid.UUID) error {
-	result, err := s.db.ExecContext(ctx,
-		"DELETE FROM transactions WHERE user_id = $1 AND id = $2", userID, id)
-	if err != nil {
-		return fmt.Errorf("store: ลบรายการไม่สำเร็จ: %w", err)
-	}
-
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("store: นับแถวที่ลบไม่สำเร็จ: %w", err)
-	}
-	if affected == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.deleteTransaction(ctx, userID, id)
 }

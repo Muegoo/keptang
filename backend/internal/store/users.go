@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -52,6 +54,19 @@ func ensureUser(ctx context.Context, db dbConn, lineUserID, displayName string) 
 //
 // ผู้ใช้เดิมที่มีอยู่แล้วจะไม่ถูกหว่านซ้ำ (กันไม่ให้หมวดหมู่ที่ผู้ใช้ลบทิ้งไปแล้วถูกสร้างคืนมาเอง)
 func (s *Store) EnsureUserWithDefaults(ctx context.Context, lineUserID, displayName string) (User, error) {
+	// Read-only fast path: เลี่ยงการเปิด write transaction และชน row lock ของ users ในทุก GET request
+	var existing User
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, line_user_id, display_name, timezone FROM users WHERE line_user_id = $1`,
+		lineUserID,
+	).Scan(&existing.ID, &existing.LineUserID, &existing.DisplayName, &existing.Timezone)
+	if err == nil && existing.DisplayName == displayName {
+		return existing, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return User{}, fmt.Errorf("store: ตรวจสอบ user ไม่สำเร็จ: %w", err)
+	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return User{}, fmt.Errorf("store: เริ่ม transaction สำหรับสร้าง user ไม่สำเร็จ: %w", err)

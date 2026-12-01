@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"net/http"
 	"strings"
@@ -40,7 +41,7 @@ func Middleware(verifier *Verifier, users UserEnsurer) func(http.Handler) http.H
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token, ok := bearerToken(r)
 			if !ok {
-				http.Error(w, "ต้องส่ง LIFF ID token มาใน Authorization", http.StatusUnauthorized)
+				writeAuthError(w, http.StatusUnauthorized, "ต้องส่ง LIFF ID token มาใน Authorization")
 				return
 			}
 
@@ -48,14 +49,14 @@ func Middleware(verifier *Verifier, users UserEnsurer) func(http.Handler) http.H
 			if err != nil {
 				// ไม่บอกรายละเอียดกับ client ว่าพังตรงไหน แต่เก็บ log ไว้ให้เราดู
 				log.Printf("ปฏิเสธ token: %v", err)
-				http.Error(w, "ID token ใช้ไม่ได้", http.StatusUnauthorized)
+				writeAuthError(w, http.StatusUnauthorized, "ID token ใช้ไม่ได้")
 				return
 			}
 
 			user, err := users.EnsureUserWithDefaults(r.Context(), identity.LineUserID, identity.DisplayName)
 			if err != nil {
 				log.Printf("หาหรือสร้างผู้ใช้พร้อมหมวดหมู่ตั้งต้นไม่สำเร็จ: %v", err)
-				http.Error(w, "ระบบขัดข้อง", http.StatusInternalServerError)
+				writeAuthError(w, http.StatusInternalServerError, "ระบบขัดข้อง")
 				return
 			}
 
@@ -63,6 +64,12 @@ func Middleware(verifier *Verifier, users UserEnsurer) func(http.Handler) http.H
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+func writeAuthError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
 func bearerToken(r *http.Request) (string, bool) {

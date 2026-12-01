@@ -39,6 +39,11 @@ func TestParseBahtRejectsBadInput(t *testing.T) {
 		"9223372036854775807",  // max int64 — overflow after multiply by 100
 		"92233720368547758.08", // max valid baht + 1 satang — overflow
 		"99999999999999999999", // too large for int64
+		"+100",                 // ไม่อนุญาตเครื่องหมายบวก
+		"100.+5",               // ไม่อนุญาตเครื่องหมายบวกในทศนิยม
+		"100.-5",               // ไม่อนุญาตเครื่องหมายลบในทศนิยม
+		" 100",                 // ไม่อนุญาตช่องว่าง
+		".50",                  // ไม่มีเลขหลักบาท
 	}
 	for _, in := range bad {
 		if got, err := ParseBaht(in); err == nil {
@@ -57,6 +62,9 @@ func TestSatangString(t *testing.T) {
 		{25000, "250.00"},
 		{25050, "250.50"},
 		{100000099, "1000000.99"},
+		{-1, "-0.01"},
+		{-25050, "-250.50"},
+		{-9223372036854775808, "-92233720368547758.08"},
 	}
 	for _, c := range cases {
 		if got := c.input.String(); got != c.want {

@@ -12,6 +12,7 @@ type Config struct {
 	DatabaseURL   string
 	LineChannelID string
 	WebOrigin     string
+	PaddleOCRURL  string
 }
 
 // Load อ่านค่าจาก environment variable
@@ -22,6 +23,7 @@ func Load() (Config, error) {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		LineChannelID: os.Getenv("LINE_CHANNEL_ID"),
 		WebOrigin:     os.Getenv("WEB_ORIGIN"),
+		PaddleOCRURL:  os.Getenv("PADDLE_OCR_URL"),
 	}
 
 	if cfg.Port == "" {

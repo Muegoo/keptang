@@ -84,3 +84,32 @@ func TestWriteCSVWithNoRows(t *testing.T) {
 		t.Error("ไฟล์เปล่าต้องยังมีหัวตาราง")
 	}
 }
+
+func TestTransferExportLabel(t *testing.T) {
+	if got := directionLabel("transfer"); got != "โอนเงิน" {
+		t.Fatalf("transfer label=%q; want โอนเงิน", got)
+	}
+}
+
+func TestWriteCSVSanitizesFormulaInjection(t *testing.T) {
+	rows := []Row{
+		{
+			OccurredAt:   time.Date(2026, 8, 18, 2, 30, 0, 0, time.UTC),
+			Direction:    "expense",
+			Category:     "=CMD|' /C calc'!A0",
+			Counterparty: "+SUM(A1:A2)",
+			Note:         "@IMPORTXML(url)",
+			AmountSatang: money.Satang(10000),
+		},
+	}
+	var buf bytes.Buffer
+	if err := WriteCSV(&buf, rows, bangkok(t)); err != nil {
+		t.Fatalf("เขียน CSV ไม่สำเร็จ: %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{"'=CMD|' /C calc'!A0", "'+SUM(A1:A2)", "'@IMPORTXML(url)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("CSV ไม่ได้ escape formula %q\nได้:\n%s", want, out)
+		}
+	}
+}

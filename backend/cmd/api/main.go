@@ -2,12 +2,17 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/Muegoo/keptang/backend/internal/auth"
 	"github.com/Muegoo/keptang/backend/internal/config"
 	"github.com/Muegoo/keptang/backend/internal/httpapi"
+	"github.com/Muegoo/keptang/backend/internal/slippreview"
 	"github.com/Muegoo/keptang/backend/internal/store"
 
 	// ฝังฐานข้อมูล timezone ไว้ในไบนารีเลย
@@ -23,7 +28,10 @@ func main() {
 		log.Fatalf("โหลดค่าตั้งค่าไม่สำเร็จ: %v", err)
 	}
 
-	st, err := store.Open(context.Background(), cfg.DatabaseURL)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	st, err := store.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("เชื่อมฐานข้อมูลไม่สำเร็จ: %v", err)
 	}
@@ -31,15 +39,51 @@ func main() {
 
 	verifier := auth.NewVerifier(cfg.LineChannelID, auth.NewLineKeySource())
 
+	var slipReader slippreview.Reader
+	if cfg.PaddleOCRURL != "" {
+		if err := slippreview.ValidateInternalPaddleURL(cfg.PaddleOCRURL); err != nil {
+			log.Fatalf("PADDLE_OCR_URL ไม่ถูกต้อง: %v", err)
+		}
+		slipReader = slippreview.NewPaddleReader(cfg.PaddleOCRURL)
+		log.Printf("เปิดใช้บริการอ่านสลิปผ่าน %s", cfg.PaddleOCRURL)
+	}
+
 	router := httpapi.NewRouter(httpapi.Deps{
-		Store:     st,
-		Auth:      auth.Middleware(verifier, st),
-		WebOrigin: cfg.WebOrigin,
+		Store:      st,
+		Auth:       auth.Middleware(verifier, st),
+		SlipReader: slipReader,
+		WebOrigin:  cfg.WebOrigin,
 	})
 
-	addr := ":" + cfg.Port
-	log.Printf("เริ่มให้บริการที่ %s", addr)
-	if err := http.ListenAndServe(addr, router); err != nil {
-		log.Fatalf("เซิร์ฟเวอร์หยุดทำงาน: %v", err)
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       20 * time.Second,
+		WriteTimeout:      100 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		log.Printf("เริ่มให้บริการที่ %s", srv.Addr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	select {
+	case err := <-errCh:
+		if err != nil {
+			log.Fatalf("เซิร์ฟเวอร์หยุดทำงาน: %v", err)
+		}
+	case <-ctx.Done():
+		log.Printf("ได้รับสัญญาณหยุดทำงาน กำลังปิดเซิร์ฟเวอร์อย่างปลอดภัย...")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Fatalf("ปิดเซิร์ฟเวอร์ไม่สมบูรณ์: %v", err)
+		}
 	}
 }

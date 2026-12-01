@@ -10,7 +10,7 @@ import (
 
 type Row struct {
 	OccurredAt   time.Time
-	Direction    string // "income" หรือ "expense"
+	Direction    string // "income", "expense" หรือ "transfer"
 	Category     string
 	Counterparty string
 	Note         string
@@ -26,6 +26,9 @@ const dateLayout = "2006-01-02 15:04"
 func directionLabel(direction string) string {
 	if direction == "income" {
 		return "รายรับ"
+	}
+	if direction == "transfer" {
+		return "โอนเงิน"
 	}
 	return "รายจ่าย"
 }

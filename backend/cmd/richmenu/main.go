@@ -75,7 +75,11 @@ func printUsage() {
 func runCreate(ctx context.Context, client *linerichmenu.Client, args []string) error {
 	fs := flag.NewFlagSet("create", flag.ContinueOnError)
 	imagePath := fs.String("image", "", "ไฟล์รูปเมนู (.png หรือ .jpg)")
-	liffID := fs.String("liff-id", os.Getenv("NEXT_PUBLIC_LIFF_ID"), "LIFF ID (ค่าตั้งต้นอ่านจาก NEXT_PUBLIC_LIFF_ID)")
+	defaultLiffID := os.Getenv("LIFF_ID")
+	if defaultLiffID == "" {
+		defaultLiffID = os.Getenv("NEXT_PUBLIC_LIFF_ID")
+	}
+	liffID := fs.String("liff-id", defaultLiffID, "LIFF ID (ค่าตั้งต้นอ่านจาก LIFF_ID หรือ NEXT_PUBLIC_LIFF_ID)")
 	layout := fs.String("layout", "single", "ผังปุ่ม: single (ทั้งรูปเป็นปุ่มเดียว) หรือ three (สามปุ่ม)")
 	width := fs.Int("width", 2500, "ความกว้างของรูปเป็นพิกเซล")
 	height := fs.Int("height", 1686, "ความสูงของรูปเป็นพิกเซล (2500x1686 เต็ม, 2500x843 ครึ่ง)")
@@ -87,7 +91,7 @@ func runCreate(ctx context.Context, client *linerichmenu.Client, args []string) 
 		return fmt.Errorf("ต้องระบุ -image")
 	}
 	if *liffID == "" {
-		return fmt.Errorf("ต้องระบุ -liff-id หรือตั้ง NEXT_PUBLIC_LIFF_ID")
+		return fmt.Errorf("ต้องระบุ -liff-id หรือตั้ง LIFF_ID")
 	}
 
 	contentType, err := imageContentType(*imagePath)
