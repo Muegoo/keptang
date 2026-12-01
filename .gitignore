@@ -27,3 +27,12 @@ node_modules/
 spike-ocr/.venv/
 spike-ocr/out/
 spike-ocr/tessdata/
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# Local OCR dependency checkout and runtime assets.
+.local/
+
+# Local AI/editor caches
+.serena/

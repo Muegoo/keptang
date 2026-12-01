@@ -2,36 +2,43 @@
 
 > ชื่อมาจากคำว่า **เก็บตัง** — เก็บสลิปให้ แล้วเงินก็ถูกเก็บบันทึกไปด้วย
 
-> Status: in active development — Phase 1 (บันทึกมือ + export, backend และ LIFF frontend) ใช้งานได้
-> ส่วนสแกนสลิปยังไม่มี
+> Status: in active development — `frontend/` ใช้ UI หลักบน SvelteKit (ปัจจุบันแสดงข้อมูลตัวอย่างในหน่วยความจำเบราว์เซอร์ ยังไม่ต่อกับ `backend/` Go API) ส่วน Next.js frontend และงานออกแบบรุ่นก่อนหน้าถูกเก็บไว้ใน `archive/`
 
 ระบบบันทึกรายรับรายจ่ายที่ออกแบบมาให้คนที่ใช้จ่ายผ่านการโอนเงินเป็นหลัก
-เป้าหมายปลายทางคือแชร์สลิปเข้าไปแล้วระบบอ่านยอดกับชื่อให้เอง
-
-## สถานะฟีเจอร์
-
-| ฟีเจอร์ | สถานะ |
-|---|---|
-| ล็อกอินด้วย LINE (ตรวจ ID token ฝั่ง server) | ✅ |
-| หมวดหมู่ — ชุดตั้งต้น + เพิ่มเอง | ✅ |
-| บันทึก / แก้ / ลบรายการ | ✅ |
-| แก้หลายรายการพร้อมกัน | ✅ |
-| export CSV และ Excel | ✅ |
-| หน้าจอ LIFF | ✅ |
-| สแกนสลิป | ⬜ ยังไม่เริ่ม |
-| หนี้ / งบ / dashboard / เป้าหมาย | ⬜ ยังไม่เริ่ม |
+UI หลักใน [`frontend/`](frontend/README.md) รองรับการทดลองอ่านสลิปผ่านตัวช่วย OCR ในเครื่อง (`cmd/slip-preview`) และบันทึกเป็นข้อมูลตัวอย่างในเบราว์เซอร์ ส่วน Go API ใน `backend/` พร้อมรองรับ LINE LIFF auth, บัญชี, รายการ และ export แล้ว
 
 ## รันในเครื่อง
 
+### รัน UI หลัก (SvelteKit)
+
 ```sh
-cp .env.example .env      # แล้วเติม LINE_CHANNEL_ID และ NEXT_PUBLIC_LIFF_ID
+cd frontend
+npm install
+npm run dev
+```
+
+เปิดที่ `http://localhost:5173` ดูรายละเอียดการรันคู่กับตัวช่วยอ่านสลิป OCR ใน [`frontend/README.md`](frontend/README.md)
+
+### รันทั้งชุดผ่าน Docker Compose
+
+```sh
+cp .env.example .env      # เติม LINE_CHANNEL_ID สำหรับ backend API
 docker compose up --build
 curl http://localhost:8080/healthz
 curl http://localhost:3000
 ```
 
-`NEXT_PUBLIC_LIFF_ID` ต้องเป็น LIFF ID จริงจาก LINE Developers Console ถึงจะล็อกอินผ่าน LIFF ได้
-จริง — ดูขั้นตอนสร้าง LIFF app แบบละเอียดและวิธีทดสอบผ่าน ngrok ใน [`frontend/README.md`](frontend/README.md)
+> งาน Next.js LIFF เดิมและไฟล์ออกแบบรุ่นก่อนหน้าเก็บไว้ใน `archive/` (ดูวิธีตั้งค่า LIFF เดิมได้ใน [`archive/frontend-nextjs/README.md`](archive/frontend-nextjs/README.md))
+
+### Build กับ source ของ slip-reader ในเครื่อง
+
+กำหนด `SLIP_READER_CONTEXT` เป็นโฟลเดอร์ source ของ slip-reader แล้ว build API ด้วย Compose overlay นี้
+หลัง build ให้ recreate API container ด้วย overlay เดิมเพื่อให้ใช้ image ใหม่:
+
+```sh
+SLIP_READER_CONTEXT=../slip-reader docker compose -f docker-compose.yml -f docker-compose.local-slip-reader.yml build api
+SLIP_READER_CONTEXT=../slip-reader docker compose -f docker-compose.yml -f docker-compose.local-slip-reader.yml up -d --no-deps api
+```
 
 ## รันเทสต์
 
@@ -78,25 +85,16 @@ go run ./cmd/richmenu delete -id richmenu-xxx # ลบเมนูเก่า
 
 ## API
 
-ทุกเส้นทางใต้ `/api` ต้องส่ง `Authorization: Bearer <LIFF ID token>`
+ทุกเส้นทางใต้ `/api` ต้องส่ง `Authorization: Bearer <LIFF ID token>` รายละเอียด endpoint,
+payload และข้อจำกัดอยู่ใน [`docs/api.md`](docs/api.md) จำนวนเงินรับส่งเป็นข้อความ เช่น `"250.50"`
+และคำนวณด้วยจำนวนเต็มหน่วยสตางค์เพื่อรักษาความแม่นยำ
 
-| Method | Path | ทำอะไร |
-|---|---|---|
-| GET | `/healthz` | ตรวจว่าบริการยังอยู่ (ไม่ต้องล็อกอิน) |
-| GET | `/api/me` | ข้อมูลผู้ใช้ปัจจุบัน |
-| GET | `/api/categories` | รายการหมวดหมู่ |
-| POST | `/api/categories` | สร้างหมวดหมู่ |
-| GET | `/api/transactions` | รายการ (สูงสุด 200 รายการล่าสุด) รองรับ `?from=&to=` แบบ RFC3339 |
-| POST | `/api/transactions` | บันทึกรายการ |
-| GET | `/api/transactions/{id}` | รายการเดียวจาก id (ไม่ติดลิมิต 200 ของ list) |
-| PUT | `/api/transactions/{id}` | แก้รายการ |
-| DELETE | `/api/transactions/{id}` | ลบรายการ |
-| PATCH | `/api/transactions/bulk` | แก้หลายรายการพร้อมกัน |
-| GET | `/api/export` | ดาวน์โหลดไฟล์ `?format=csv` หรือ `?format=xlsx` |
+## บัญชีและยอดสุทธิ
 
-**จำนวนเงินรับส่งเป็นข้อความเสมอ** เช่น `"250.50"` ไม่ใช่ตัวเลข
-เพราะตัวเลขทศนิยมใน JSON ถูกอ่านเป็น float ซึ่งทำให้ค่าเพี้ยน
-ภายในระบบเก็บเป็นจำนวนเต็มหน่วยสตางค์ตลอด
+กรอกยอดคงเหลือปัจจุบันเป็นยอดตั้งต้น รายการใหม่ที่ผูกกับบัญชีเงินสดหรือธนาคารจะปรับยอดบัญชี
+โดยอัตโนมัติ ส่วนรายการเดิมที่ไม่มีบัญชีจะไม่ถูกผูกย้อนหลังหรือเปลี่ยนยอดให้เอง สินทรัพย์และหนี้สิน
+ใช้มูลค่าที่ผู้ใช้บันทึก ไม่ได้อัปเดตราคาตลาดอัตโนมัติ และมูลค่าสินทรัพย์สุทธิคำนวณจากสินทรัพย์
+ลบหนี้สิน
 
 ## หมายเหตุด้านความปลอดภัย
 
