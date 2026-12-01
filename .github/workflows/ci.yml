@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: keptang
+          POSTGRES_PASSWORD: keptang
+          POSTGRES_DB: keptang_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U keptang"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Vet and test backend
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgres://keptang:keptang@127.0.0.1:5432/keptang_test?sslmode=disable
+        run: |
+          go vet ./...
+          go test -race -p 1 ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check, test, and build frontend
+        working-directory: frontend
+        run: |
+          npm ci --legacy-peer-deps
+          npm run check
+          npm test
+          npm run build

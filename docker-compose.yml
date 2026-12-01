@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: keptang
       POSTGRES_DB: keptang
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ./db-init:/docker-entrypoint-initdb.d:ro
@@ -24,19 +24,20 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   web:
     build:
       context: ./frontend
-      # ค่าพวกนี้อ่านจากไฟล์ .env ที่ root (docker compose แทนค่า ${...} จากไฟล์นั้นให้อัตโนมัติ)
-      # ต้องส่งเป็น build arg เพราะ Next.js ฝังตัวแปร NEXT_PUBLIC_* ตอน build ไม่ใช่ตอนรัน
-      args:
-        NEXT_PUBLIC_LIFF_ID: ${NEXT_PUBLIC_LIFF_ID}
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
     ports:
       - "3000:3000"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   dbdata:

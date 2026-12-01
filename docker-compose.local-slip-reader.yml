@@ -1,0 +1,7 @@
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.local-slip-reader
+      additional_contexts:
+        slip_reader: ${SLIP_READER_CONTEXT:?Set SLIP_READER_CONTEXT to the slip-reader source directory}
