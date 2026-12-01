@@ -1,0 +1,350 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-30T11:10:15.066788+00:00",
+  "title": "Design System: Keptang Clear Balance",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "#f5f7f6"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#20342e"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#50665c"
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#cbd9d2"
+      },
+      "selection": {
+        "role": "primary",
+        "displayName": "Selection",
+        "canonical": "#08745b"
+      },
+      "primary-fill": {
+        "role": "primary",
+        "displayName": "Primary Fill",
+        "canonical": "#08654f"
+      },
+      "expense": {
+        "role": "secondary",
+        "displayName": "Expense",
+        "canonical": "#9b4b2b"
+      },
+      "income": {
+        "role": "secondary",
+        "displayName": "Income",
+        "canonical": "#08745b"
+      },
+      "transfer": {
+        "role": "secondary",
+        "displayName": "Transfer",
+        "canonical": "#326b96"
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft",
+        "canonical": "#e1f2e9"
+      },
+      "dark-canvas": {
+        "role": "neutral",
+        "displayName": "Dark Canvas",
+        "canonical": "#101d1b"
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Dark Surface",
+        "canonical": "#1b2d28"
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Dark Ink",
+        "canonical": "#eef7f1"
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Dark Muted",
+        "canonical": "#b6cec0"
+      },
+      "dark-rule": {
+        "role": "neutral",
+        "displayName": "Dark Rule",
+        "canonical": "#456356"
+      },
+      "dark-soft": {
+        "role": "neutral",
+        "displayName": "Dark Soft",
+        "canonical": "#234538"
+      },
+      "dark-selection": {
+        "role": "neutral",
+        "displayName": "Dark Selection",
+        "canonical": "#83ddb5"
+      },
+      "dark-expense": {
+        "role": "neutral",
+        "displayName": "Dark Expense",
+        "canonical": "#f5ad82"
+      },
+      "dark-income": {
+        "role": "neutral",
+        "displayName": "Dark Income",
+        "canonical": "#76dfb0"
+      },
+      "dark-transfer": {
+        "role": "neutral",
+        "displayName": "Dark Transfer",
+        "canonical": "#8ec9f0"
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "Focus",
+        "canonical": "#9b6412"
+      },
+      "chart-1": {
+        "role": "tertiary",
+        "displayName": "Category 1",
+        "canonical": "#7c4dff"
+      },
+      "chart-2": {
+        "role": "tertiary",
+        "displayName": "Category 2",
+        "canonical": "#00a98f"
+      },
+      "chart-3": {
+        "role": "tertiary",
+        "displayName": "Category 3",
+        "canonical": "#ff8053"
+      },
+      "chart-4": {
+        "role": "tertiary",
+        "displayName": "Category 4",
+        "canonical": "#f0b429"
+      },
+      "chart-5": {
+        "role": "tertiary",
+        "displayName": "Category 5",
+        "canonical": "#ec5c98"
+      },
+      "chart-6": {
+        "role": "tertiary",
+        "displayName": "Category 6",
+        "canonical": "#3c9bf4"
+      },
+      "chart-7": {
+        "role": "tertiary",
+        "displayName": "Category 7",
+        "canonical": "#93b83b"
+      },
+      "chart-8": {
+        "role": "tertiary",
+        "displayName": "Category 8",
+        "canonical": "#31b8be"
+      },
+      "dark-chart-1": {
+        "role": "tertiary",
+        "displayName": "Dark Category 1",
+        "canonical": "#a78bff"
+      },
+      "dark-chart-2": {
+        "role": "tertiary",
+        "displayName": "Dark Category 2",
+        "canonical": "#4dcbb5"
+      },
+      "dark-chart-3": {
+        "role": "tertiary",
+        "displayName": "Dark Category 3",
+        "canonical": "#ff9b78"
+      },
+      "dark-chart-4": {
+        "role": "tertiary",
+        "displayName": "Dark Category 4",
+        "canonical": "#f5c34e"
+      },
+      "dark-chart-5": {
+        "role": "tertiary",
+        "displayName": "Dark Category 5",
+        "canonical": "#f27eaf"
+      },
+      "dark-chart-6": {
+        "role": "tertiary",
+        "displayName": "Dark Category 6",
+        "canonical": "#70b5ff"
+      },
+      "dark-chart-7": {
+        "role": "tertiary",
+        "displayName": "Dark Category 7",
+        "canonical": "#b0d35c"
+      },
+      "dark-chart-8": {
+        "role": "tertiary",
+        "displayName": "Dark Category 8",
+        "canonical": "#65d1d2"
+      },
+      "dark-primary-fill": {
+        "role": "primary",
+        "displayName": "Dark Primary Fill",
+        "canonical": "#16826a"
+      },
+      "control-border": {
+        "role": "neutral",
+        "displayName": "Control Border",
+        "canonical": "#788f81"
+      },
+      "dark-control-border": {
+        "role": "neutral",
+        "displayName": "Dark Control Border",
+        "canonical": "#668e79"
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "Body",
+        "purpose": "Thai-capable interface text in self-hosted IBM Plex Sans Thai, weights 400 and 600."
+      },
+      "metric": {
+        "displayName": "Metric",
+        "purpose": "Monthly financial amounts."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Supporting labels."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "control",
+        "value": "120ms ease",
+        "purpose": "Control state transitions; reduced motion is supported."
+      },
+      {
+        "name": "value-tween",
+        "value": "450ms cubicOut",
+        "purpose": "Shared value tween driving the weekly bar reveal."
+      },
+      {
+        "name": "category-selection",
+        "value": "220ms ease-out",
+        "purpose": "Opacity and filter transition between selected and subdued category arcs."
+      },
+      {
+        "name": "category-reveal",
+        "value": "650ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "Circular chart reveal; disabled for reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-calendar",
+        "value": "380px"
+      },
+      {
+        "name": "home-single-column",
+        "value": "700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action.",
+      "html": "<button class=\"ds-primary\">บันทึก</button>",
+      "css": ".ds-primary{font-family:var(--b-font,system-ui,sans-serif);min-height:44px;padding:0 12px;border:1px solid var(--b-olive-dark,#405137);border-radius:8px;background:var(--b-olive-dark,#405137);color:#fff;font-size:14px;font-weight:600;transition:filter 120ms ease}.ds-primary:hover{filter:brightness(.96)}.ds-primary:focus-visible{outline:3px solid var(--b-focus,#a4680f);outline-offset:2px;}.ds-primary:active{filter:brightness(.92)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Secondary action.",
+      "html": "<button class=\"ds-secondary\">ยกเลิก</button>",
+      "css": ".ds-secondary{font-family:var(--b-font,system-ui,sans-serif);min-height:44px;padding:0 12px;border:1px solid var(--b-line,#c9d0cc);border-radius:8px;background:var(--b-white,#fff);color:var(--b-ink,#303b3a);font-size:14px;font-weight:600}.ds-secondary:hover{background:var(--b-soft,#e8ece6)}.ds-secondary:focus-visible{outline:3px solid var(--b-focus,#a4680f);outline-offset:2px;}.ds-secondary:active{filter:brightness(.92)}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Text entry.",
+      "html": "<input class=\"ds-field\" aria-label=\"รายการ\" placeholder=\"รายการ\">",
+      "css": ".ds-field{font-family:var(--b-font,system-ui,sans-serif);min-height:48px;padding:0 14px;border:1px solid var(--b-line,#c9d0cc);border-radius:8px;background:var(--b-white,#fff);color:var(--b-ink,#303b3a);font-size:16px}.ds-field:focus-visible{outline:3px solid var(--b-focus,#a4680f);outline-offset:2px;border-color:var(--b-olive,#596b4c);box-shadow:0 0 0 3px color-mix(in srgb,var(--b-olive,#596b4c) 20%,transparent)}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat ruled container.",
+      "html": "<div class=\"ds-panel\">ยอดคงเหลือ</div>",
+      "css": ".ds-panel{font-family:var(--b-font,system-ui,sans-serif);padding:20px;border:1px solid var(--b-line,#c9d0cc);border-radius:12px;background:var(--b-white,#fff);color:var(--b-ink,#303b3a)}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "Four destinations and a central global composer action.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"เมนูหลัก\"><a href=\"#\" aria-current=\"page\">ภาพรวม</a><a href=\"/summary\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19.5h16M5 16V9M10 16V4M15 16v-5M20 16V7\"/></svg>สรุป</a><button class=\"ds-add\" aria-label=\"เพิ่มรายการ\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button><a href=\"#\">เป้าหมาย</a><a href=\"#\">ตั้งค่า</a></nav>",
+      "css": ".ds-nav{display:grid;grid-template-columns:1fr 1fr 62px 1fr 1fr;align-items:center;padding:4px 8px;border-top:1px solid var(--rule,var(--b-line,#c9d0cc));background:var(--ground,var(--b-ground,#f1f3f2));font-family:var(--b-font,system-ui,sans-serif)}.ds-nav a{display:grid;place-items:center;min-height:48px;color:var(--muted,var(--b-muted,#52615c));text-decoration:none}.ds-nav a[aria-current]{color:var(--ink,var(--b-ink,#303b3a));font-weight:600}.ds-add{justify-self:center;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:12px;background:var(--blue-fill,var(--b-olive-dark,#405137));color:var(--b-white,#fff)}.ds-nav :is(a,button):focus-visible{outline:3px solid var(--b-focus,#a4680f);outline-offset:2px}.ds-add:hover{filter:brightness(.96)}"
+    },
+    {
+      "name": "Calendar day",
+      "kind": "custom",
+      "refersTo": "calendar-day",
+      "description": "Selectable daily expense.",
+      "html": "<button class=\"ds-day\"><span>12</span><small>฿250</small></button>",
+      "css": ".ds-day{font-family:var(--b-font,system-ui,sans-serif);display:flex;flex-direction:column;justify-content:space-between;align-items:center;min-height:52px;padding:4px 0;border:1px solid var(--b-line,#c9d0cc);border-radius:4px;background:var(--b-white,#fff);color:var(--b-ink,#303b3a)}.ds-day small{font-size:11px;color:var(--b-bronze,#79643f)}.ds-day:hover{background:var(--b-soft,#e8ece6)}.ds-day:focus-visible{outline:3px solid var(--b-focus,#a4680f);outline-offset:2px;}.ds-day:active{filter:brightness(.92)}"
+    },
+    {
+      "name": "Recent transaction icon",
+      "kind": "custom",
+      "description": "Expense tray icon in its transparent layout box.",
+      "html": "<span class=\"ds-mark\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 15v4h16v-4M12 14V3m-4 4 4-4 4 4\" /></svg></span>",
+      "css": ".ds-mark{display:grid;place-items:center;width:32px;height:32px;background:transparent;color:var(--expense,var(--b-bronze,#79643f))}"
+    },
+    {
+      "name": "Custom select field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Combobox trigger for an anchored listbox.",
+      "html": "<button class=\"ds-select\" role=\"combobox\" aria-label=\"หมวดหมู่\" aria-expanded=\"false\" aria-haspopup=\"listbox\"><span>หมวดหมู่</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></button>",
+      "css": ".ds-select{width:100%;min-width:0;height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;border:1px solid var(--rule,var(--b-line,#c9d0cc));border-radius:8px;background:var(--surface,var(--b-white,#fff));color:var(--ink,var(--b-ink,#303b3a));font:16px var(--b-font,system-ui,sans-serif);text-align:left}.ds-select:hover{border-color:var(--blue,var(--b-olive,#596b4c))}.ds-select:focus-visible{outline:3px solid var(--b-focus,#a4680f);outline-offset:2px}.ds-select:disabled{background:var(--ground,var(--b-ground,#f1f3f2));color:var(--muted,var(--b-muted,#52615c));cursor:not-allowed}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Clear Balance",
+    "overview": "A calm, precise financial tool uses graphite and porcelain surfaces, restrained color, and self-hosted Thai-capable typography. Light and dark themes retain semantic color roles; tabular figures make amounts easy to compare.",
+    "keyCharacteristics": [
+      "Flat, ruled surfaces with compact spacing.",
+      "Semantic color distinguishes selection and transaction types.",
+      "Accessible controls and visible keyboard focus."
+    ],
+    "rules": [
+      {
+        "name": "The Semantic Color Rule",
+        "body": "Keep expense, income, transfer and selection colors tied to their respective meanings.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do use tabular numerals for amounts.",
+      "Do retain visible keyboard focus and reduced-motion behavior.",
+      "Do use semantic colors consistently for financial categories."
+    ],
+    "donts": [
+      "Don't use expense color to mean income or transfer.",
+      "Don't replace the flat ruled panel treatment with general decorative elevation."
+    ]
+  }
+}

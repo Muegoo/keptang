@@ -1,4 +1,6 @@
 node_modules
-.next
-.env*
-!.env.example
+.svelte-kit
+build
+.hallmark
+.impeccable
+.DS_Store

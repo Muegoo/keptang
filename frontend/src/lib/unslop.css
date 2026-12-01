@@ -1,0 +1,98 @@
+/* The ledger palette stays inside the primary shell. */
+html:has(.app-shell.unslop-theme), body:has(.app-shell.unslop-theme) { --ground: #e6edf5; --ink: #203651; --rule-strong: #6f829a; background: var(--ground); }
+html[data-theme="dark"]:has(.app-shell.unslop-theme), html[data-theme="dark"] body:has(.app-shell.unslop-theme) { --ground: #191f2b; --ink: #f0e6d8; --rule-strong: #8c9ab0; background: var(--ground); }
+.app-shell.unslop-theme {
+  --chart-current: #2855a3; --chart-reference: #60758e;
+  --ground: #e6edf5; --surface: #f3f6fa; --elevated: #d9e3ef;
+  --ink: #203651; --muted: #4b607b; --muted-strong: #4b607b;
+  --rule: #bfcddd; --rule-strong: #6f829a;
+  --blue: #2855a3; --blue-fill: #2855a3; --blue-strong: #2855a3; --blue-soft: #d5e2f5;
+  --on-primary: #f3f6fa; --mint: #2855a3; --mint-strong: #2855a3; --mint-soft: #d5e2f5;
+  --expense: #9a492e; --expense-strong: #9a492e; --expense-soft: #f4e1d9;
+  --income: #336983; --income-soft: #dae8ef; --transfer: #685099; --transfer-soft: #e4ddef; --violet: #685099;
+  --sample-bg: #d9e3ef; --sample-rule: #bfcddd; --sample-text: #203651;
+  --control-surface: #f3f6fa; --control-border: #6f829a; --control-ink: #203651; --control-placeholder: #4b607b;
+  --focus: #8b5c13; --validation-error: #a12830; --b-overlay: #203651a6;
+  --popover-shadow: transparent; --overlay-shadow: transparent; --overlay-shadow-soft: transparent; --action-shadow: transparent; --action-shadow-strong: transparent;
+}
+html[data-theme="dark"] .app-shell.unslop-theme {
+  --chart-current: #b5caf3; --chart-reference: #8c9ab0;
+  --ground: #191f2b; --surface: #232d3d; --elevated: #303d51;
+  --ink: #f0e6d8; --muted: #c2bbaf; --muted-strong: #c2bbaf;
+  --rule: #455268; --rule-strong: #8c9ab0;
+  --blue: #b5caf3; --blue-fill: #adc5f2; --blue-strong: #b5caf3; --blue-soft: #303f59;
+  --on-primary: #192c49; --mint: #b5caf3; --mint-strong: #b5caf3; --mint-soft: #303f59;
+  --expense: #e9a783; --expense-strong: #e9a783; --expense-soft: #493832;
+  --income: #9fc3d6; --income-soft: #304453; --transfer: #c4b3ea; --transfer-soft: #413c56; --violet: #c4b3ea;
+  --sample-bg: #303d51; --sample-rule: #455268; --sample-text: #f0e6d8;
+  --control-surface: #232d3d; --control-border: #8998ae; --control-ink: #f0e6d8; --control-placeholder: #c2bbaf;
+  --focus: #f3c36a; --validation-error: #ffb4ad; --b-overlay: #080d17b3;
+}
+.app-shell.unslop-theme .app-header { gap: 12px; }
+.app-shell.unslop-theme .header-center { margin-left: 0; }
+.app-shell.unslop-theme .nav-add, .app-shell.unslop-theme .action-button.primary { color: var(--on-primary); }
+.app-shell.unslop-theme .overview-page :is(.b-overview-first, .week-section, .goal-preview, .recent-section) { border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); padding: 20px; }
+.app-shell.unslop-theme .b-statement-calendar { border-color: var(--rule); }
+.app-shell.unslop-theme .overview-page .b-statement-calendar { background: transparent; }
+.app-shell.unslop-theme .b-statement-heading h1 { font-size: 24px; }
+.app-shell.unslop-theme .b-metrics strong { font-size: clamp(22px, 5.7vw, 32px); letter-spacing: 0; }
+.app-shell.unslop-theme .b-budget-track, .app-shell.unslop-theme .goal-meter { background: var(--elevated); }
+.app-shell.unslop-theme .calendar-grid { gap: 0; }
+.app-shell.unslop-theme .calendar-day { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; }
+.app-shell.unslop-theme .calendar-day:disabled { opacity: .35; }
+.app-shell.unslop-theme .calendar-day:hover:not(:disabled) { background: var(--blue-soft); }
+.app-shell.unslop-theme .calendar-day.selected { outline: 2px solid var(--blue); outline-offset: -2px; background: var(--blue-soft); }
+.app-shell.unslop-theme .calendar-day.today:not(.selected) { border-color: var(--rule); }
+.app-shell.unslop-theme .calendar-day.today .day-number { background: var(--blue-fill); color: var(--on-primary); }
+.app-shell.unslop-theme .day-expense { color: var(--expense); font-size: 12px; font-weight: 600; }
+.app-shell.unslop-theme .month-name, .app-shell.unslop-theme .weekday, .app-shell.unslop-theme .day-number { font-weight: 600; letter-spacing: 0; }
+.app-shell.unslop-theme .overview-page .recent-list { border: 0; border-radius: 0; background: transparent; }
+.app-shell.unslop-theme .bar-fill { background: var(--rule-strong); border-radius: 2px; }
+.app-shell.unslop-theme .bar-item.active .bar-fill { background: var(--blue); }
+.app-shell.unslop-theme .bar-value { font-size: 12px; }
+.app-shell.unslop-theme .hero-actions .hero-action { background: transparent; border-color: var(--control-border); }
+.app-shell.unslop-theme .hero-balance { font-weight: 600; }
+.app-shell.unslop-theme .transaction-row { border-color: var(--rule); }
+.app-shell.unslop-theme .sheet, .app-shell.unslop-theme .b-day-sheet { box-shadow: none; }
+.app-shell.unslop-theme .b-day-sheet::backdrop { background: var(--b-overlay); }
+@media (min-width: 701px) {
+  .app-shell.unslop-theme .b-metrics strong { min-width: 0; font-size: 26px; }
+}
+@media (max-width: 700px) {
+  .app-shell.unslop-theme .b-statement-calendar { border: 0; }
+}
+@media (max-width: 380px) {
+  .app-shell.unslop-theme .app-header { gap: 8px; }
+  .app-shell.unslop-theme .day-expense { font-size: 11px; }
+}
+
+.app-shell.unslop-theme :is(.summary-grid, .pocket-grid, .settings-stack) { gap: 16px; }
+.app-shell.unslop-theme :is(.summary-page .section, .pocket-card, .pocket-overview, .settings-panel, .transactions-page .section) { padding: 20px; box-shadow: none; }
+.app-shell.unslop-theme :is(.net-panel, .composition-panel, .transaction-list, .pocket-overview, .settings-panel) { border-color: var(--rule); background: var(--surface); }
+.app-shell.unslop-theme .composition-panel .legend button.active,
+.app-shell.unslop-theme .composition-panel .legend button.active .share { color: var(--on-primary); }
+.app-shell.unslop-theme .composition-panel .legend button.active .legend-name i { outline-color: var(--on-primary); }
+.app-shell.unslop-theme .pocket-section-head { margin: 24px 0 16px; }
+.app-shell.unslop-theme .pocket-head { margin-bottom: 16px; }
+.app-shell.unslop-theme .pocket-amount { margin: 8px 0 16px; }
+.app-shell.unslop-theme .pocket-progress-label, .app-shell.unslop-theme .overview-foot { margin-top: 8px; font-size: 11px; }
+.app-shell.unslop-theme :is(.pocket-status, .count-chip, .pocket-edit .field-label) { font-size: 11px; font-weight: 600; }
+.app-shell.unslop-theme .pocket-edit form { gap: 12px; margin-top: 8px; }
+.app-shell.unslop-theme .pocket-overview { background: var(--surface); }
+.app-shell.unslop-theme :is(.pocket-icon, .settings-icon, .recipient-heading-icon) { border-radius: 8px; }
+.app-shell.unslop-theme :is(.settings-heading, .pocket-section-head) { gap: 12px; }
+.app-shell.unslop-theme .settings-heading { margin-bottom: 16px; }
+.app-shell.unslop-theme :is(.identity-form, .new-bank-form, .recipient-row) { box-shadow: none; }
+.app-shell.unslop-theme :is(.segmented-choice button[aria-pressed="true"], .composer-tabs button[aria-selected="true"]) { box-shadow: none; }
+.app-shell.unslop-theme :is(.field, input, textarea, select) { font-size: 16px; }
+.app-shell.unslop-theme :is(h1, h2, h3, strong, button, .field-label, .pocket-status, .count-chip) { font-weight: 600; }
+.app-shell.unslop-theme :is(.transaction-row, .detail-statement, .detail-main) { border-color: var(--rule); }
+@media (max-width: 560px) {
+  .app-shell.unslop-theme .overview-page, .app-shell.unslop-theme .overview-page :is(.home-grid, .calendar-column, .overview-column) { gap: 16px; }
+  .app-shell.unslop-theme .overview-page :is(.b-overview-first, .week-section, .goal-preview, .recent-section) { padding: 16px; }
+  .app-shell.unslop-theme :is(.summary-page .section, .pocket-card, .pocket-overview, .settings-panel, .transactions-page .section) { padding: 16px; }
+}
+
+@media (max-width: 380px) {
+  .app-shell.unslop-theme .overview-page .b-overview-first { padding: 12px; }
+}

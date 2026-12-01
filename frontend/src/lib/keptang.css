@@ -1,0 +1,158 @@
+/* Hallmark · v2.0.0 · theme: custom · shape: app screen · genre: modern-minimal · posture: restrained · signature: open balance and calendar */
+/* critique: Jade color roles preserve existing controls and sample data. */
+/* waiver: transaction controls inherit the global disabled state in app.css; white on the primary action preserves contrast. */
+@font-face { font-family: "IBM Plex Sans Thai"; src: url("/fonts/ibm-plex-sans-thai/IBMPlexSansThai-Regular.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans Thai"; src: url("/fonts/ibm-plex-sans-thai/IBMPlexSansThai-SemiBold.ttf") format("truetype"); font-style: normal; font-weight: 600; font-display: swap; }
+:root { --chart-current: #08745b; --chart-reference: #326b96; --jade-control-border: #788f81; --jade-dark-control-border: #668e79; --jade-income-soft: #e1f4e9; --jade-expense-soft: #fff0e7; --jade-transfer-soft: #e5eff8; --jade-dark-income-soft: #173e2c; --jade-dark-expense-soft: #493024; --jade-dark-transfer-soft: #203b50; --jade-dark-focus: #f3c36a; --jade-dark-fill: #16826a; --jade-error: #a12830; --jade-dark-error: #ffb4ad; --jade-chart-dark-1: #a78bff; --jade-chart-dark-2: #4dcbb5; --jade-chart-dark-3: #ff9b78; --jade-chart-dark-4: #f5c34e; --jade-chart-dark-5: #f27eaf; --jade-chart-dark-6: #70b5ff; --jade-chart-dark-7: #b0d35c; --jade-chart-dark-8: #65d1d2; --chart-1:#7c4dff; --chart-2:#00a98f; --chart-3:#ff8053; --chart-4:#f0b429; --chart-5:#ec5c98; --chart-6:#3c9bf4; --chart-7:#93b83b; --chart-8:#31b8be; --b-font: 'IBM Plex Sans Thai', system-ui, sans-serif; --b-ink: #20342e; --b-ground: #f5f7f6; --b-white: #ffffff; --b-line: #cbd9d2; --b-muted: #50665c; --b-olive: #08745b; --b-olive-dark: #08654f; --b-bronze: #9b4b2b; --b-emerald: #08745b; --b-steel: #326b96; --b-soft: #e1f2e9; --b-dark: #101d1b; --b-dark-surface: #1b2d28; --b-dark-ink: #eef7f1; --b-dark-muted: #b6cec0; --b-dark-line: #456356; --b-dark-soft: #234538; --b-dark-olive: #83ddb5; --b-dark-bronze: #f5ad82; --b-dark-income: #76dfb0; --b-dark-steel: #8ec9f0; --b-focus: #9b6412; --b-overlay: #101c1db3; --b-space-1: 4px; --b-space-2: 8px; --b-space-3: 12px; --b-space-4: 16px; --b-space-5: 20px; --b-space-6: 24px; }
+.app-shell:not(.hallmark-theme) { --ground: var(--b-ground); --surface: var(--b-white); --ink: var(--b-ink); --muted: var(--b-muted); --muted-strong: var(--b-muted); --rule: var(--b-line); --rule-strong: var(--b-line); --blue: var(--b-olive); --blue-fill: var(--b-olive-dark); --blue-strong: var(--b-olive-dark); --blue-soft: var(--b-soft); --mint: var(--b-emerald); --mint-strong: var(--b-emerald); --mint-soft: var(--jade-income-soft); --expense: var(--b-bronze); --expense-strong: var(--b-bronze); --expense-soft: var(--jade-expense-soft); --income: var(--b-emerald); --income-soft: var(--jade-income-soft); --transfer: var(--b-steel); --transfer-soft: var(--jade-transfer-soft); --violet: var(--b-steel); --sample-bg: var(--b-ground); --sample-rule: var(--b-line); --sample-text: var(--b-ink); --focus: var(--b-focus); --control-surface: var(--surface); --control-border: var(--jade-control-border); --control-ink: var(--ink); --control-placeholder: var(--muted); font-family: var(--b-font); color: var(--ink); background: var(--ground); font-variant-numeric: tabular-nums; }
+html[data-theme="dark"] .app-shell:not(.hallmark-theme) { --chart-current:#76dfb0; --chart-reference:#8ec9f0; --chart-1:var(--jade-chart-dark-1); --chart-2:var(--jade-chart-dark-2); --chart-3:var(--jade-chart-dark-3); --chart-4:var(--jade-chart-dark-4); --chart-5:var(--jade-chart-dark-5); --chart-6:var(--jade-chart-dark-6); --chart-7:var(--jade-chart-dark-7); --chart-8:var(--jade-chart-dark-8); --ground: var(--b-dark); --surface: var(--b-dark-surface); --ink: var(--b-dark-ink); --muted: var(--b-dark-muted); --muted-strong: var(--b-dark-muted); --rule: var(--b-dark-line); --rule-strong: var(--b-dark-line); --blue: var(--b-dark-olive); --blue-fill: var(--jade-dark-fill); --blue-strong: var(--b-dark-olive); --blue-soft: var(--b-dark-soft); --mint: var(--b-dark-income); --mint-strong: var(--b-dark-income); --mint-soft: var(--jade-dark-income-soft); --income-soft: var(--jade-dark-income-soft); --expense-soft: var(--jade-dark-expense-soft); --transfer-soft: var(--jade-dark-transfer-soft); --expense: var(--b-dark-bronze); --expense-strong: var(--b-dark-bronze); --income: var(--b-dark-income); --transfer: var(--b-dark-steel); --violet: var(--b-dark-steel); --sample-bg: var(--b-dark); --sample-rule: var(--b-dark-line); --sample-text: var(--b-dark-ink); --focus: var(--jade-dark-focus); --control-surface: var(--surface); --control-border: var(--jade-dark-control-border); --control-ink: var(--ink); --control-placeholder: var(--muted); }
+html:has(.app-shell:not(.hallmark-theme)), body:has(.app-shell:not(.hallmark-theme)) { overflow-x: clip; }
+.app-shell:not(.hallmark-theme) .app-header { width: min(100% - 32px, 1200px); padding: var(--b-space-2) 0; min-height: 60px; gap: var(--b-space-2); }
+.app-shell:not(.hallmark-theme) .brand-mark { background: var(--blue-fill); }
+.app-shell:not(.hallmark-theme) .brand-name { font-size: 20px; letter-spacing: -.03em; }
+.app-shell:not(.hallmark-theme) .header-center { gap: var(--b-space-1); }
+.app-shell:not(.hallmark-theme) .header-center .icon-button { width: 44px; height: 44px; border: 0; background: transparent; }
+.app-shell:not(.hallmark-theme) .header-center .icon-button:hover { background: transparent; opacity: .7; }
+.app-shell:not(.hallmark-theme) .sample-badge { border-radius: 8px; }
+.app-shell:not(.hallmark-theme) .header-add { min-height: 44px; border: 1px solid var(--rule); border-radius: 8px; padding: 0 var(--b-space-2); background: var(--surface); color: var(--ink); font-weight: 700; }
+.app-shell:not(.hallmark-theme) .icon-button { border-radius: 8px; }
+.app-shell:not(.hallmark-theme) .floating-nav { inset: auto 0 0; transform: none; width: 100%; min-height: 60px; grid-template-columns: 1fr 1fr 62px 1fr 1fr; padding: var(--b-space-1) var(--b-space-2) max(var(--b-space-1), env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: var(--ground); box-shadow: none; backdrop-filter: none; }
+.app-shell:not(.hallmark-theme) .nav-link { min-height: 48px; border-radius: 8px; color: var(--muted); }
+.app-shell:not(.hallmark-theme) .nav-link[aria-current] { color: var(--blue-strong); background: transparent; font-weight: 700; }
+.app-shell:not(.hallmark-theme) .section { border-radius: 12px; box-shadow: none; }
+.app-shell:not(.hallmark-theme) .action-button, .app-shell:not(.hallmark-theme) .field { border-radius: 8px; }
+.app-shell:not(.hallmark-theme) :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.app-shell:not(.hallmark-theme) button:active { transform: none; filter: brightness(.92); }
+.app-shell:not(.hallmark-theme) h1, .app-shell:not(.hallmark-theme) h2 { min-width: 0; overflow-wrap: break-word; }
+.b-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.b-overview-first { max-width: 680px; margin: 0 auto var(--b-space-6); }
+.b-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--rule); padding-top: var(--b-space-4); }
+.b-metrics > div { display: grid; gap: var(--b-space-1); min-width: 0; }
+.b-metrics > div + div { padding-left: var(--b-space-4); border-left: 1px solid var(--rule); }
+.b-metrics > div > span { font-size: 13px; }
+.b-metrics strong { font-size: clamp(22px, 5.7vw, 28px); line-height: 1.3; white-space: nowrap; letter-spacing: -.04em; }
+.b-budget { margin: var(--b-space-4) 0 var(--b-space-5); font-size: 12px; }
+.b-budget > div:first-child { display: flex; justify-content: space-between; }
+.b-budget-track { height: 4px; margin-top: var(--b-space-2); background: var(--rule); }
+.b-budget-track span { display: block; height: 100%; background: var(--blue); transform-origin: left; }
+.app-shell:not(.hallmark-theme) .calendar-card { padding: var(--b-space-4); border-radius: 4px; }
+.app-shell:not(.hallmark-theme) .calendar-head p { font-size: 12px; }
+.app-shell:not(.hallmark-theme) .calendar-controls { margin: var(--b-space-2) 0; }
+.app-shell:not(.hallmark-theme) .calendar-grid { gap: 2px; }
+.app-shell:not(.hallmark-theme) .weekday { font-size: 12px; min-height: 24px; }
+.app-shell:not(.hallmark-theme) .calendar-day { min-height: 52px; border: 1px solid var(--rule); border-radius: 4px; justify-content: space-between; padding: var(--b-space-1) 0; }
+.app-shell:not(.hallmark-theme) .calendar-day.adjacent { opacity: 1; color: var(--muted); }
+.app-shell:not(.hallmark-theme) .calendar-day.selected { outline: 2px solid var(--blue); outline-offset: -2px; background: var(--surface); }
+.app-shell:not(.hallmark-theme) .day-number { font-size: 13px; }
+.app-shell:not(.hallmark-theme) .day-expense { font-size: 11px; }
+.app-shell:not(.hallmark-theme) .calendar-note { display: none; }
+.b-day-sheet { width: min(100%, 520px); max-height: 80dvh; position: fixed; inset: auto 0 0; margin: auto; border: 0; border-radius: 18px 18px 0 0; padding: var(--b-space-5); color: var(--ink); background: var(--surface); }
+.b-day-sheet::backdrop { background: var(--b-overlay); }
+.b-sheet-head, .b-day-row { display: flex; align-items: center; justify-content: space-between; gap: var(--b-space-3); }
+.b-sheet-head p, .b-day-row span { color: var(--muted); font-size: 12px; }
+.b-day-row { padding: var(--b-space-3) 0; border-bottom: 1px solid var(--rule); }
+.b-day-row > div { flex: 1; display: grid; min-width: 0; }
+@media (max-width: 380px) { .app-shell:not(.hallmark-theme) .calendar-day { min-height: 44px; } .app-shell:not(.hallmark-theme) .calendar-card { padding: var(--b-space-2); } .app-shell:not(.hallmark-theme) .calendar-controls { margin: 0; } .b-budget { margin: var(--b-space-2) 0; } .b-metrics { padding-top: var(--b-space-2); } }
+@media (prefers-reduced-motion: reduce) { .app-shell:not(.hallmark-theme) button { transition-duration: 0.01ms; animation-duration: 0.01ms; } }
+
+@scope (.app-shell:not(.hallmark-theme)) {
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--b-space-4); }
+  .calendar-column, .overview-column { display: grid; gap: var(--b-space-4); min-width: 0; }
+  .week-section, .day-detail, .recent-section, .balance-hero, .goal-preview { padding: var(--b-space-5); }
+  .week-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--b-space-1); }
+  .bar-item { min-width: 0; height: 128px; display: grid; grid-template-rows: 20px 1fr 20px; justify-items: center; gap: var(--b-space-1); border: 0; background: transparent; }
+  .bar-value { max-width: 100%; overflow: hidden; font-size: 11px; color: var(--muted); }
+  .bar-track { width: 80%; height: 100%; display: flex; align-items: end; background: var(--ground); }
+  .bar-fill { width: 100%; height: 100%; background: var(--expense); transform: scaleY(var(--bar-scale)); transform-origin: bottom; }
+  .bar-item.active .bar-fill { background: var(--blue); }
+  .bar-label { color: var(--muted); font-size: 12px; }
+  .hero-label, .hero-help { display: block; }
+  .hero-balance { margin: var(--b-space-3) 0; font-size: 28px; font-weight: 700; }
+  .hero-account-row { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: var(--b-space-2); padding: var(--b-space-3) 0; border-top: 1px solid var(--rule); color: var(--ink); }
+  .hero-account-row strong, .hero-account-row span { color: var(--ink); }
+  .hero-account-row strong { justify-self: end; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: var(--b-space-2); }
+  .hero-action { min-height: 44px; display: inline-flex; align-items: center; gap: var(--b-space-2); padding: 0 var(--b-space-3); }
+  .goal-preview { display: flex; align-items: center; gap: var(--b-space-2); }
+  .goal-copy { flex: 1; min-width: 0; display: grid; gap: var(--b-space-1); }
+  .goal-meter { height: 4px; background: var(--rule); }
+  .goal-meter span { display: block; width: 100%; height: 100%; background: var(--mint); transform: scaleX(var(--progress)); transform-origin: left; }
+  .transaction-row { display: flex; align-items: center; gap: var(--b-space-3); padding: var(--b-space-3) 0; border-bottom: 1px solid var(--rule); }
+  .transaction-copy { flex: 1; min-width: 0; display: grid; }
+  .transaction-copy small { color: var(--muted); }
+  .transaction-mark { display: grid; place-items: center; width: 40px; height: 40px; color: var(--expense); background: var(--expense-soft); }
+  .income-mark, .income-amount { color: var(--income); } .transfer-mark, .transfer-amount { color: var(--transfer); }
+  .recent-date { margin-top: var(--b-space-4); color: var(--muted); }
+  @media (max-width: 700px) { .home-grid { grid-template-columns: 1fr; } }
+}
+.app-shell:not(.hallmark-theme) .balance-hero { background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 12px; box-shadow: none; }
+.app-shell:not(.hallmark-theme) .hero-label, .app-shell:not(.hallmark-theme) .hero-help { color: var(--muted); }
+.app-shell:not(.hallmark-theme) .hero-actions .hero-action { background: var(--ground); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; }
+.app-shell:not(.hallmark-theme) .goal-preview img { display: none; }
+.app-shell:not(.hallmark-theme) .goal-preview { background: var(--surface); }
+.app-shell:not(.hallmark-theme) .field { min-height: 48px; font-size: 16px; }
+
+.app-shell:not(.hallmark-theme) .pocket-overview { background: var(--surface); }
+.app-shell:not(.hallmark-theme) .pocket-overview img { display: none; }
+.app-shell:not(.hallmark-theme) .pocket-overview .overview-copy { max-width: 100%; }
+.app-shell:not(.hallmark-theme) .pocket-overview .overview-meter, .app-shell:not(.hallmark-theme) .pocket-overview .overview-foot { width: 100%; }
+.b-day-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--b-space-2); padding: var(--b-space-3) 0; border-bottom: 1px solid var(--rule); }
+.b-day-totals div { display: grid; gap: var(--b-space-1); min-width: 0; }
+.b-day-totals span, .b-day-row small { color: var(--muted); font-size: 12px; }
+.b-day-totals strong { overflow-wrap: anywhere; }
+.b-day-row { width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule); color: var(--ink); min-height: 64px; }
+.b-day-row > span { flex: 1; min-width: 0; display: grid; gap: var(--b-space-1); }
+.b-day-row > strong { white-space: nowrap; }
+.app-shell:not(.hallmark-theme) .hero-account-row { grid-template-columns: 1fr auto; }
+.b-overview-first { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); grid-template-areas: 'summary calendar' 'accounts calendar'; gap: 0 var(--b-space-6); padding: var(--b-space-5); background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
+.b-statement-summary { grid-area: summary; min-width: 0; }
+.b-statement-calendar { grid-area: calendar; min-width: 0; border-left: 1px solid var(--rule); padding-left: var(--b-space-6); }
+.b-statement-accounts { grid-area: accounts; min-width: 0; align-self: start; }
+.b-statement-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--b-space-2); margin-bottom: var(--b-space-4); }
+.b-statement-heading h1 { font-size: 22px; }
+.b-statement-heading span { color: var(--muted); font-size: 13px; }
+.app-shell:not(.hallmark-theme) .b-statement-calendar .calendar-card { border: 0; padding: 0; background: transparent; }
+.app-shell:not(.hallmark-theme) .b-statement-accounts .balance-hero { border: 0; border-top: 1px solid var(--rule); border-radius: 0; padding: var(--b-space-4) 0 0; background: transparent; }
+.app-shell:not(.hallmark-theme) .b-statement-accounts .hero-balance { font-size: 21px; }
+@media (max-width: 700px) { .b-overview-first { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'summary' 'calendar' 'accounts'; padding: var(--b-space-3); gap: 0; } .b-statement-calendar { border-left: 0; padding: 0; } .b-statement-accounts { margin-top: var(--b-space-5); } .b-statement-heading { margin-bottom: var(--b-space-2); } .b-metrics { padding-top: var(--b-space-2); } }
+@media (max-width: 380px) { .b-overview-first { padding: var(--b-space-2); } .b-statement-heading h1 { font-size: 18px; } .b-statement-heading { margin-bottom: var(--b-space-1); } }
+
+.app-shell:not(.hallmark-theme) :is(h1, h2, h3, strong, button, .nav-link, .brand-name) { font-weight: 600; }
+
+.app-shell:not(.hallmark-theme) .hero-account-row span { font-size: 14px; }
+.app-shell:not(.hallmark-theme) .hero-account-row strong { font-size: 16px; font-weight: 600; }
+.app-shell:not(.hallmark-theme) .action-button.primary, .app-shell:not(.hallmark-theme) .action-button.primary:hover { box-shadow: none; }
+.overview-page { display: grid; gap: var(--b-space-6); }
+.overview-page .b-overview-first { margin-bottom: 0; width: 100%; }
+.overview-page .home-grid, .overview-page .calendar-column, .overview-page .overview-column { gap: var(--b-space-6); }
+.overview-page .week-section, .overview-page .goal-preview, .overview-page .recent-section { padding: var(--b-space-5); }
+.overview-page .section-heading { gap: var(--b-space-4); }
+.overview-page .recent-date { margin: var(--b-space-6) 0 var(--b-space-3); }
+.overview-page .hero-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--b-space-2); }
+.overview-page .hero-action { min-width: 0; min-height: 44px; padding: 0 var(--b-space-3); justify-content: center; gap: var(--b-space-2); font-size: 14px; font-weight: 600; }
+.overview-page .summary-link, .overview-page .today-button { min-height: 44px; font-size: 13px; }
+.overview-page .text-link { min-height: 44px; display: inline-flex; align-items: center; }
+.overview-page .week-chart { gap: 0; }
+.overview-page .bar-item { width: 100%; min-width: 0; min-height: 44px; overflow: visible; }
+.overview-page .bar-track { width: 16px; max-width: 16px; background: transparent; overflow: visible; border-radius: 999px; }
+.overview-page .bar-fill { border-radius: 999px; min-height: 0; }
+.overview-page .bar-zero .bar-fill { height: 4px; min-height: 4px; background: var(--rule-strong); transform: none !important; }
+.overview-page .transaction-mark { width: 32px; height: 32px; flex: none; background: transparent; border: 0; }
+.overview-page .recent-list .transaction-row { min-height: 44px; }
+@media (max-width: 380px) { .overview-page .week-section, .overview-page .goal-preview, .overview-page .recent-section { padding: var(--b-space-4); } }
+
+.b-day-row > .b-day-icon { flex: none; width: 32px; display: grid; place-items: center; }
+.overview-page .bar-fill { transform: none; clip-path: inset(calc((1 - var(--bar-scale)) * 100%) 0 0 round 999px); }
+.overview-page .bar-zero .bar-fill { clip-path: none; }
+.overview-page .overview-column { align-self: start; align-content: start; }
+.overview-page .goal-preview { height: auto; }
+
+.app-shell:not(.hallmark-theme) .nav-add { justify-self: center; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 12px; background: var(--blue-fill); color: var(--b-white); }
+
+.app-shell:not(.hallmark-theme) { --validation-error: var(--jade-error); }
+html[data-theme="dark"] .app-shell:not(.hallmark-theme) { --validation-error: var(--jade-dark-error); }
+.app-shell:not(.hallmark-theme) .field-error { color: var(--validation-error); }
+.app-shell:not(.hallmark-theme) .validation-error { display: block; font-size: 12px; font-weight: 400; line-height: 1.5; }
+.app-shell:not(.hallmark-theme) [aria-invalid="true"] { border-color: var(--validation-error); }
+
+html[data-theme="dark"] .app-shell:not(.hallmark-theme) :is(.brand-mark, .action-button.primary, .nav-add) { box-shadow: none; }
