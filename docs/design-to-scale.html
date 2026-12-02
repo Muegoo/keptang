@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Keptang — Designed to Scale</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); color: var(--foreground, #1e293b); }
+  .dts { display: grid; gap: 14px; width: 100%; }
+
+  /* Header & Stage Selector */
+  .top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand-pill { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--accent-surface, rgba(59,130,246,.14)); color: var(--primary, #2563eb); }
+  .brand-sub { font-size: 12px; color: var(--muted-foreground, #64748b); }
+
+  .stage-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .stage-btn {
+    text-align: left; padding: 10px 12px; border-radius: var(--radius, 10px);
+    border: 1px solid var(--border, #cbd5e1); background: var(--card, #ffffff);
+    color: var(--foreground, #1e293b); cursor: pointer; transition: border-color .15s, background-color .15s;
+    display: grid; gap: 2px;
+  }
+  .stage-btn:hover { border-color: var(--primary, #2563eb); }
+  .stage-btn[aria-pressed="true"] {
+    border-color: var(--primary, #2563eb);
+    background: var(--accent-surface, rgba(37,99,235,.1));
+    box-shadow: 0 0 0 1px var(--primary, #2563eb);
+  }
+  .stage-num { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--primary, #2563eb); letter-spacing: .05em; }
+  .stage-name { font-size: 13px; font-weight: 700; line-height: 1.25; }
+  .stage-cap { font-size: 11px; color: var(--muted-foreground, #64748b); }
+
+  /* Main Diagram Card */
+  .panel { background: var(--card, #ffffff); border: 1px solid var(--border, #cbd5e1); border-radius: var(--radius, 10px); padding: 16px; display: grid; gap: 12px; }
+  .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .panel-title { font-size: 14px; font-weight: 700; margin: 0; }
+  .trace-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .trace-btn {
+    font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--border, #cbd5e1); background: var(--secondary, #f1f5f9);
+    color: var(--foreground, #1e293b); cursor: pointer; transition: all .15s;
+  }
+  .trace-btn[aria-pressed="true"] {
+    background: var(--primary, #2563eb); color: var(--primary-foreground, #ffffff); border-color: var(--primary, #2563eb);
+  }
+
+  /* SVG Canvas */
+  .canvas-wrap {
+    width: 100%; overflow-x: auto; border-radius: calc(var(--radius, 10px) - 2px);
+    background: var(--secondary, #f8fafc); border: 1px solid var(--border, #e2e8f0); padding: 8px;
+  }
+  svg.arch { width: 100%; height: 248px; display: block; }
+  .edge { fill: none; stroke: var(--border, #94a3b8); stroke-width: 1.8; transition: stroke .2s, stroke-width .2s; }
+  .edge.active { stroke: var(--primary, #2563eb); stroke-width: 2.8; stroke-dasharray: 6 5; animation: flow 1.1s linear infinite; }
+  .edge.warn { stroke: var(--warning, #d97706); stroke-width: 2.6; stroke-dasharray: 5 4; animation: flow 1.1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -22; } }
+  .node { cursor: pointer; }
+  .node rect { fill: var(--card, #ffffff); stroke: var(--border, #94a3b8); stroke-width: 1.5; rx: 8; transition: stroke .15s, stroke-width .15s; }
+  .node:hover rect { stroke: var(--primary, #2563eb); }
+  .node.active rect { stroke: var(--primary, #2563eb); stroke-width: 2.2; }
+  .node.bottleneck rect { stroke: var(--warning, #d97706); stroke-width: 2.2; }
+  .node.selected rect { stroke: var(--info, #0284c7); stroke-width: 2.6; }
+  .node-title { font-size: 11px; font-weight: 700; fill: var(--foreground, #0f172a); }
+  .node-sub { font-size: 9.5px; fill: var(--muted-foreground, #64748b); }
+  .node-tag { font-size: 8.5px; font-weight: 700; }
+
+  /* Trace Steps & Inspector */
+  .trace-strip {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 8px 10px; border-radius: calc(var(--radius, 10px) - 2px);
+    background: var(--secondary, #f1f5f9); font-size: 11.5px;
+  }
+  .hop { padding: 2px 8px; border-radius: 999px; background: var(--card, #ffffff); border: 1px solid var(--border, #cbd5e1); font-weight: 600; }
+  .hop-arrow { color: var(--muted-foreground, #64748b); font-size: 11px; }
+  .latency-pill { margin-left: auto; font-family: var(--font-mono, monospace); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-surface, rgba(37,99,235,.12)); color: var(--primary, #2563eb); }
+
+  /* 3-Column Stage Summary */
+  .info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .info-box { padding: 12px; border-radius: calc(var(--radius, 10px) - 2px); border: 1px solid var(--border, #cbd5e1); background: var(--secondary, #f8fafc); display: grid; align-content: start; gap: 5px; }
+  .info-box h4 { margin: 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .info-box.ok h4 { color: var(--success, #16a34a); }
+  .info-box.warn h4 { color: var(--warning, #d97706); }
+  .info-box.trade h4 { color: var(--primary, #2563eb); }
+  .info-box ul { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.5; color: var(--foreground, #1e293b); }
+
+  /* Node Inspector Banner */
+  .inspector {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-radius: calc(var(--radius, 10px) - 2px);
+    border: 1px dashed var(--border, #94a3b8); font-size: 12px;
+  }
+  .inspector strong { color: var(--primary, #2563eb); }
+
+  /* Napkin Math Calculator */
+  .calc-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .slider-group { display: grid; gap: 6px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+  .slider-val { font-family: var(--font-mono, monospace); color: var(--primary, #2563eb); font-weight: 700; }
+  input[type="range"] { width: 100%; accent-color: var(--primary, #2563eb); cursor: pointer; }
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .metric {
+    padding: 10px 12px; border-radius: calc(var(--radius, 10px) - 2px);
+    background: var(--secondary, #f8fafc); border: 1px solid var(--border, #e2e8f0);
+    display: grid; gap: 3px;
+  }
+  .metric-label { font-size: 10.5px; color: var(--muted-foreground, #64748b); }
+  .metric-val { font-size: 15px; font-weight: 800; font-family: var(--font-mono, monospace); }
+  .metric-note { font-size: 10px; color: var(--muted-foreground, #64748b); }
+  .rec-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-radius: calc(var(--radius, 10px) - 2px);
+    background: var(--accent-surface, rgba(37,99,235,.1)); border: 1px solid var(--primary, #2563eb);
+    font-size: 12px;
+  }
+
+  @media (max-width: 620px) {
+    .stage-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .info-grid { grid-template-columns: 1fr; }
+    .calc-controls { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<div class="dts">
+  <div class="top-bar">
+    <div class="brand">
+      <span class="brand-pill">Keptang · Designed to Scale</span>
+      <span class="brand-sub">คลิกสลับ Stage, Trace คำขอ, หรือเลื่อน Napkin Math เพื่อดูจุดคอขวด</span>
+    </div>
+  </div>
+
+  <!-- Stage Selector -->
+  <div class="stage-tabs" role="group" aria-label="Architecture Stages">
+    <button class="stage-btn" data-stage="0" aria-pressed="true">
+      <span class="stage-num">Stage 1 · ปัจจุบัน</span>
+      <span class="stage-name">Single-Node MVP</span>
+      <span class="stage-cap">0 – 1K DAU</span>
+    </button>
+    <button class="stage-btn" data-stage="1" aria-pressed="false">
+      <span class="stage-num">Stage 2 · Production</span>
+      <span class="stage-name">Async OCR + Cache</span>
+      <span class="stage-cap">1K – 15K DAU</span>
+    </button>
+    <button class="stage-btn" data-stage="2" aria-pressed="false">
+      <span class="stage-num">Stage 3 · Data Scale</span>
+      <span class="stage-name">Snapshots + Replicas</span>
+      <span class="stage-cap">15K – 50K DAU</span>
+    </button>
+    <button class="stage-btn" data-stage="3" aria-pressed="false">
+      <span class="stage-num">Stage 4 · Resilient</span>
+      <span class="stage-name">Multi-AZ + Fallback</span>
+      <span class="stage-cap">50K – 100K+ DAU</span>
+    </button>
+  </div>
+
+  <!-- Interactive Architecture Diagram -->
+  <section class="panel">
+    <div class="panel-head">
+      <h3 class="panel-title" id="stage-heading">Stage 1: Single-Node MVP (0 – 1K DAU)</h3>
+      <div class="trace-group" role="group" aria-label="Trace Request Flow">
+        <button class="trace-btn" data-trace="slip" aria-pressed="true">Trace: อ่านสลิป</button>
+        <button class="trace-btn" data-trace="tx" aria-pressed="false">Trace: บันทึกรายการ</button>
+        <button class="trace-btn" data-trace="overview" aria-pressed="false">Trace: ดูภาพรวม</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <svg class="arch" id="arch-svg" viewBox="0 0 680 248" role="img" aria-label="Keptang architecture diagram"></svg>
+    </div>
+
+    <div class="trace-strip" id="trace-strip"></div>
+
+    <div class="inspector" id="node-inspector">
+      <span>คลิกที่กล่องใดก็ได้ในแผนภาพเพื่อดูบทบาท จุดเสี่ยง และ Trade-off ของ component นั้น</span>
+    </div>
+
+    <div class="info-grid" id="stage-cards"></div>
+  </section>
+
+  <!-- Napkin Math Capacity Estimator -->
+  <section class="panel">
+    <div class="panel-head">
+      <h3 class="panel-title">Napkin Math — ประเมินโหลดและขนาดระบบ Keptang</h3>
+      <span class="brand-sub">อิง benchmark จริง: PaddleOCR ~2.5s/ภาพ · ~2.4 GB RAM/worker</span>
+    </div>
+    <div class="calc-controls">
+      <div class="slider-group">
+        <div class="slider-head">
+          <label for="dau-slider">ผู้ใช้งานต่อวัน (DAU)</label>
+          <span class="slider-val" id="dau-val">2,000 คน</span>
+        </div>
+        <input id="dau-slider" type="range" min="100" max="100000" step="100" value="2000" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-head">
+          <label for="slips-slider">สลิปเฉลี่ยต่อคนต่อวัน</label>
+          <span class="slider-val" id="slips-val">3 สลิป/วัน</span>
+        </div>
+        <input id="slips-slider" type="range" min="1" max="10" step="1" value="3" />
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <span class="metric-label">Peak API QPS</span>
+        <span class="metric-val" id="m-qps">0</span>
+        <span class="metric-note">peak 5× ช่วงเที่ยง/เย็น</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Peak OCR / วินาที</span>
+        <span class="metric-val" id="m-ocr-qps">0</span>
+        <span class="metric-note">2.5s/ภาพ · 2 conc/worker</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">PaddleOCR Workers</span>
+        <span class="metric-val" id="m-workers">1</span>
+        <span class="metric-note" id="m-ram">~2.4 GB RAM</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">PostgreSQL โต/ปี</span>
+        <span class="metric-val" id="m-db">0 GB</span>
+        <span class="metric-note">tx + events + indexes</span>
+      </div>
+    </div>
+
+    <div class="rec-bar" id="rec-bar"></div>
+  </section>
+</div>
+
+<script>
+const STAGES = [
+  {
+    title: "Stage 1: Single-Node MVP (0 – 1K DAU)",
+    nodes: [
+      { id: "client", x: 14, y: 92, w: 112, h: 58, title: "LINE LIFF / SPA", sub: "SvelteKit Static", detail: "SvelteKit static build บน Cloudflare Workers — โหลดเร็วจาก Edge, ส่ง Bearer ID Token พร้อมโหมด Demo fallback" },
+      { id: "api", x: 168, y: 92, w: 132, h: 58, title: "Go API (1 Node)", sub: "cmd/api + JWKS", detail: "Go 1.25 stdlib HTTP, RWMutex JWKS cache, read-first user lookup, timeouts 5/20/100s และ graceful shutdown" },
+      { id: "db", x: 350, y: 24, w: 142, h: 58, title: "PostgreSQL 16", sub: "Primary (1 Node)", detail: "เก็บ users, accounts, transactions (bigint satang), pockets, financial_events พร้อม pg_advisory_lock migration" },
+      { id: "ocr", x: 350, y: 158, w: 142, h: 58, title: "PaddleOCR Local", sub: "sem=2 · 2.4GB RAM", bottleneck: true, detail: "คอขวดหลักของ Stage 1: รับได้ 2 ภาพพร้อมกัน (~0.8 ภาพ/วิ) และรัน synchronous ผ่าน POST /api/slips/read" },
+      { id: "line", x: 534, y: 24, w: 130, h: 58, title: "LINE JWKS API", sub: "ES256 Certs (12h)", detail: "ดึง public key จาก api.line.me แคชไว้ 12 ชม. พร้อม cooldown 60 วิ กัน unknown-kid DoS" }
+    ],
+    edges: [
+      ["client", "api"], ["api", "db"], ["api", "ocr"], ["api", "line"]
+    ],
+    traces: {
+      slip: { path: ["client", "api", "ocr"], warn: true, hops: ["LINE LIFF", "Go API (Resize 2000px + sem=2)", "PaddleOCR (~2.5s)", "Parse BBL/KBank/SCB"], latency: "~2.6 – 4.5s (429 เมื่อเกิน 2 คิว)" },
+      tx: { path: ["client", "api", "db"], hops: ["LINE LIFF", "Go API (Verify ES256)", "PG TX (FOR UPDATE + Satang)"], latency: "~35 – 70ms" },
+      overview: { path: ["client", "api", "db"], hops: ["LINE LIFF", "Go API (Read-First Auth)", "PG REPEATABLE READ (events scan)"], latency: "~40 – 90ms" }
+    },
+    added: ["Cloudflare Workers เสิร์ฟ SvelteKit SPA ทั่วโลก", "Go API + Postgres 16 + Migration 0001..0005", "ย่อภาพ ≤2000px + แยกธนาคารหลักใน /api/slips/read"],
+    bottleneck: ["OCR แบบ sync ค้าง HTTP connection นาน ~3 วิ และรับได้แค่ 2 ภาพพร้อมกัน", "ไม่มี rate limit ต่อผู้ใช้ และ Postgres เป็น single point of failure"],
+    tradeoff: ["ต้นทุนต่ำสุด (~$5–15/เดือน) และดูแลง่ายมาก แต่รับโหลดพีคช่วงเที่ยง/เย็นได้ไม่เกิน ~1K DAU"]
+  },
+  {
+    title: "Stage 2: Production Split & Async OCR (1K – 15K DAU)",
+    nodes: [
+      { id: "client", x: 12, y: 92, w: 102, h: 58, title: "CF Workers", sub: "SPA + WAF/Rate", detail: "Cloudflare Edge + Rate Limit pre-auth กันยิงถล่มก่อนถึง Go API" },
+      { id: "api", x: 146, y: 92, w: 122, h: 58, title: "Go API (2+ Pods)", sub: "Stateless + LB", detail: "แยก API ออกหลาย replica หลัง Load Balancer, ไม่เก็บ state ในเครื่อง" },
+      { id: "redis", x: 304, y: 18, w: 120, h: 54, title: "Redis", sub: "Rate Limit + Cache", detail: "เก็บ per-user rate limit, สถานะงาน OCR job และ cache /api/overview ชั่วคราว (TTL 30–60s)" },
+      { id: "db", x: 460, y: 18, w: 128, h: 54, title: "PostgreSQL 16", sub: "Managed Primary", detail: "Managed PG + automated backup + PgBouncer คุม connection pool" },
+      { id: "queue", x: 304, y: 162, w: 120, h: 56, title: "Job Queue", sub: "NATS / Redis Stream", detail: "รับงานสลิปแบบ async คืน job_id ทันที (<100ms) ไม่บล็อก Go API" },
+      { id: "ocr", x: 460, y: 162, w: 128, h: 56, title: "OCR Workers ×N", sub: "Autoscale Pool", detail: "แยกเครื่อง/container สำหรับ PaddleOCR (2.5–4GB RAM/pod) scale ตามความยาวคิว" }
+    ],
+    edges: [
+      ["client", "api"], ["api", "redis"], ["api", "db"], ["api", "queue"], ["queue", "ocr"], ["ocr", "redis"]
+    ],
+    traces: {
+      slip: { path: ["client", "api", "queue", "ocr", "redis"], hops: ["CF Workers", "Go API (202 Accepted)", "Job Queue", "PaddleOCR Worker", "Poll/SSE Result"], latency: "API <80ms · OCR ~2.5s async" },
+      tx: { path: ["client", "api", "redis", "db"], hops: ["CF Workers", "Go API", "Redis Rate Check", "PostgreSQL TX"], latency: "~25 – 55ms" },
+      overview: { path: ["client", "api", "redis"], hops: ["CF Workers", "Go API", "Redis Cache Hit (30s TTL)"], latency: "~12 – 25ms (Cache Hit)" }
+    },
+    added: ["แยก OCR เป็น Async Queue + Worker Pool (HTTP 202 + job_id)", "Redis สำหรับ per-user rate limit และ cache ภาพรวม", "Stateless Go API 2+ replicas + Managed Postgres"],
+    bottleneck: ["ตาราง financial_events โตเชิงเส้น ทำให้ /api/overview ตอน cache miss ช้าลง", "GET /api/transactions (ล็อค 200 แถว) และ export 1,000 แถวเริ่มไม่พอ"],
+    tradeoff: ["ต้องดูแล Redis + Queue เพิ่มและแก้ฝั่ง UI ให้ poll/SSE ผล OCR แต่แก้ปัญหา OCR บล็อกทั้งระบบได้เด็ดขาด"]
+  },
+  {
+    title: "Stage 3: Ledger Snapshots & Read Replicas (15K – 50K DAU)",
+    nodes: [
+      { id: "client", x: 12, y: 92, w: 98, h: 58, title: "CF Workers", sub: "Edge + Auth", detail: "Cloudflare Edge เสิร์ฟ static SPA + caching headers" },
+      { id: "api", x: 138, y: 92, w: 118, h: 58, title: "Go API Fleet", sub: "Keyset + Stream", detail: "Cursor pagination (occurred_at, id) และ streaming export CSV/XLSX ไม่กิน RAM" },
+      { id: "db", x: 292, y: 18, w: 134, h: 54, title: "PG Primary", sub: "Writes + Snapshots", detail: "เขียนธุรกรรม + อัปเดต monthly_snapshots แบบ O(1) แทนการสแกน financial_events ทั้งหมด" },
+      { id: "replica", x: 462, y: 18, w: 134, h: 54, title: "PG Read Replica", sub: "Overview / Export", detail: "แยก query หนัก (/api/overview, /api/export, /api/transactions) ออกจาก Primary" },
+      { id: "r2", x: 292, y: 162, w: 134, h: 56, title: "R2 Ephemeral", sub: "TTL 5m Auto-Delete", detail: "พักภาพสลิปชั่วคราวด้วย encrypted object TTL 5 นาที ให้ worker ดึงไปอ่านโดยไม่ยัดลงคิว" },
+      { id: "ocr", x: 462, y: 162, w: 134, h: 56, title: "OCR Workers", sub: "Batch + Dedup DB", detail: "ตรวจ reference collision จาก index ใน DB แทน memory เบราว์เซอร์" }
+    ],
+    edges: [
+      ["client", "api"], ["api", "db"], ["api", "replica"], ["db", "replica"], ["api", "r2"], ["r2", "ocr"]
+    ],
+    traces: {
+      slip: { path: ["client", "api", "r2", "ocr"], hops: ["CF Workers", "Go API", "R2 Temp (TTL 5m)", "OCR Worker + DB Dedup"], latency: "Upload <120ms · OCR ~2.2s" },
+      tx: { path: ["client", "api", "db"], hops: ["CF Workers", "Go API", "PG Primary (TX + Snapshot Delta)"], latency: "~20 – 45ms" },
+      overview: { path: ["client", "api", "replica"], hops: ["CF Workers", "Go API", "PG Read Replica (O(1) Snapshot)"], latency: "~15 – 30ms (No full scan)" }
+    },
+    added: ["Monthly Snapshots ทำให้ /api/overview เป็น O(1) ไม่โตตามจำนวนเดือน", "Read Replica แยกงาน Export/Summary ออกจาก Write Primary", "Keyset Pagination + R2 Ephemeral Buffer (ลบภาพอัตโนมัติใน 5 นาที)"],
+    bottleneck: ["Replication lag (10–100ms) หลังบันทึกเสร็จใหม่ ๆ อาจเห็นยอดเก่าถ้าอ่าน Replica ทันที", "PaddleOCR CPU workers ใช้ RAM สูงมากช่วงปลายเดือน/วันเงินเดือนออก"],
+    tradeoff: ["ต้องใช้ Read-your-writes routing (อ่าน Primary 2 วินาทีหลังเขียน) และจัดการ lifecycle ลบภาพ R2 ให้ชัวร์เพื่อ PDPA"]
+  },
+  {
+    title: "Stage 4: Multi-AZ Resilient & Hybrid OCR (50K – 100K+ DAU)",
+    nodes: [
+      { id: "client", x: 10, y: 92, w: 96, h: 58, title: "CF Global", sub: "WAF + Idempotency", detail: "ส่ง X-Idempotency-Key ทุกการสร้างรายการ กันบันทึกซ้ำตอนเน็ตมือถือหลุด" },
+      { id: "api", x: 132, y: 92, w: 118, h: 58, title: "Go API Multi-AZ", sub: "Circuit Breaker", detail: "รันข้าม AZ พร้อม structured log (slog), OpenTelemetry tracing และ circuit breaker" },
+      { id: "db", x: 282, y: 18, w: 138, h: 54, title: "PG HA + PgBouncer", sub: "Multi-AZ + Partition", detail: "Partition ตาราง transactions รายปี + Multi-AZ failover อัตโนมัติ" },
+      { id: "obs", x: 454, y: 18, w: 140, h: 54, title: "Observability", sub: "OTel + SLO Alerts", detail: "เฝ้าระวัง P95 latency, OCR queue depth, error rate และ drift ยอดบัญชี" },
+      { id: "ocr", x: 282, y: 162, w: 138, h: 56, title: "PaddleOCR Pool", sub: "Primary (Privacy)", detail: "รับงานหลัก ~95% ด้วยต้นทุนคงที่และคุมภาพอยู่ใน VPC ตัวเอง" },
+      { id: "fallback", x: 454, y: 162, w: 140, h: 56, title: "Cloud OCR Fallback", sub: "Burst > 30s Queue", detail: "Circuit breaker สลับไป Cloud/VLM OCR เฉพาะช่วงคิวล้น (เช่น วันเงินเดือนออก) หรือธนาคารใหม่" }
+    ],
+    edges: [
+      ["client", "api"], ["api", "db"], ["api", "obs"], ["api", "ocr"], ["ocr", "fallback"]
+    ],
+    traces: {
+      slip: { path: ["client", "api", "ocr", "fallback"], hops: ["CF Global", "Go API (Idempotent)", "PaddleOCR Primary", "Burst Fallback (if queue > 30s)"], latency: "P95 < 3.0s แม้ช่วงพีค" },
+      tx: { path: ["client", "api", "db"], hops: ["CF Global", "Go API (X-Idempotency-Key)", "PgBouncer → PG Multi-AZ"], latency: "P95 < 40ms · 99.95% SLA" },
+      overview: { path: ["client", "api", "db", "obs"], hops: ["CF Global", "Go API Multi-AZ", "PG Snapshot + Partition", "OTel Metrics"], latency: "P95 < 25ms" }
+    },
+    added: ["Idempotency Key กันรายการซ้ำบนมือถือ", "Hybrid OCR: Self-host เป็นหลัก + Cloud burst เมื่อคิวล้น", "Multi-AZ Postgres + Partitioning + OTel SLO Monitoring"],
+    bottleneck: ["ความซับซ้อนในการดูแลหลายระบบและการคุม compliance เมื่อเปิด Cloud OCR fallback"],
+    tradeoff: ["ได้ความเสถียรระดับ production จริง (99.95%+) แต่ต้นทุน infra และภาระ ops สูงขึ้นชัดเจน — ควรขยับมา Stage นี้เมื่อ DAU เกิน 30K+ เท่านั้น"]
+  }
+];
+
+let currentStage = 0;
+let currentTrace = "slip";
+let selectedNode = null;
+
+function center(n) { return { x: n.x + n.w / 2, y: n.y + n.h / 2 }; }
+
+function render() {
+  const s = STAGES[currentStage];
+  document.getElementById("stage-heading").textContent = s.title;
+  document.querySelectorAll(".stage-btn").forEach((b, i) => b.setAttribute("aria-pressed", String(i === currentStage)));
+  document.querySelectorAll(".trace-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.trace === currentTrace)));
+
+  const trace = s.traces[currentTrace];
+  const activeSet = new Set(trace.path);
+  const activePairs = new Set();
+  for (let i = 0; i < trace.path.length - 1; i++) {
+    activePairs.add(`${trace.path[i]}->${trace.path[i+1]}`);
+    activePairs.add(`${trace.path[i+1]}->${trace.path[i]}`);
+  }
+
+  const byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+  const svg = document.getElementById("arch-svg");
+  let html = "";
+
+  for (const [a, b] of s.edges) {
+    const na = byId[a], nb = byId[b];
+    if (!na || !nb) continue;
+    const ca = center(na), cb = center(nb);
+    const isAct = activePairs.has(`${a}->${b}`);
+    const cls = isAct ? (trace.warn ? "edge warn" : "edge active") : "edge";
+    const mx = (ca.x + cb.x) / 2;
+    html += `<path class="${cls}" d="M ${ca.x} ${ca.y} C ${mx} ${ca.y}, ${mx} ${cb.y}, ${cb.x} ${cb.y}" />`;
+  }
+
+  for (const n of s.nodes) {
+    const cls = ["node", activeSet.has(n.id) ? "active" : "", n.bottleneck ? "bottleneck" : "", selectedNode === n.id ? "selected" : ""].filter(Boolean).join(" ");
+    html += `
+      <g class="${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${n.title}">
+        <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" />
+        <text class="node-title" x="${n.x + 10}" y="${n.y + 23}">${n.title}</text>
+        <text class="node-sub" x="${n.x + 10}" y="${n.y + 40}">${n.sub}</text>
+        ${n.bottleneck ? `<text class="node-tag" x="${n.x + n.w - 48}" y="${n.y + 13}" fill="#d97706">คอขวด</text>` : ""}
+      </g>`;
+  }
+  svg.innerHTML = html;
+
+  svg.querySelectorAll(".node").forEach(el => {
+    const pick = () => { selectedNode = el.dataset.node; render(); };
+    el.addEventListener("click", pick);
+    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  });
+
+  // Trace strip
+  const strip = document.getElementById("trace-strip");
+  strip.innerHTML = trace.hops.map((h, i) => `${i > 0 ? '<span class="hop-arrow">→</span>' : ""}<span class="hop">${h}</span>`).join("")
+    + `<span class="latency-pill">${trace.latency}</span>`;
+
+  // Inspector
+  const insp = document.getElementById("node-inspector");
+  const picked = byId[selectedNode] || byId[trace.path[trace.path.length - 1]];
+  insp.innerHTML = `<span><strong>${picked.title}</strong> (${picked.sub}): ${picked.detail}</span>`;
+
+  // 3 Info Cards
+  document.getElementById("stage-cards").innerHTML = `
+    <div class="info-box ok"><h4>สิ่งที่เพิ่มใน Stage นี้</h4><ul>${s.added.map(x => `<li>${x}</li>`).join("")}</ul></div>
+    <div class="info-box warn"><h4>จุดคอขวดที่ต้องระวัง</h4><ul>${s.bottleneck.map(x => `<li>${x}</li>`).join("")}</ul></div>
+    <div class="info-box trade"><h4>Trade-off ที่ต้องแลก</h4><ul>${s.tradeoff.map(x => `<li>${x}</li>`).join("")}</ul></div>
+  `;
+}
+
+function updateCalc() {
+  const dau = Number(document.getElementById("dau-slider").value);
+  const slipsPerUser = Number(document.getElementById("slips-slider").value);
+  document.getElementById("dau-val").textContent = `${dau.toLocaleString("th-TH")} คน`;
+  document.getElementById("slips-val").textContent = `${slipsPerUser} สลิป/วัน`;
+
+  // Avg ~18 API calls/user/day (overview, calendar, list, create, settings); 5x peak factor
+  const avgApiQps = (dau * 18) / 86400;
+  const peakApiQps = avgApiQps * 5;
+
+  // Slips/day -> 5x peak factor; 1 PaddleOCR worker handles 2 concurrent * (1 / 2.5s) = 0.8 slips/sec
+  const slipsDay = dau * slipsPerUser;
+  const peakOcrQps = (slipsDay / 86400) * 5;
+  const workers = Math.max(1, Math.ceil(peakOcrQps / 0.8));
+  const ramGb = (workers * 2.4).toFixed(1);
+
+  // Storage: ~1.2 KB per tx + financial_event + indexes
+  const dbGbYear = ((slipsDay * 365 * 1.2) / (1024 * 1024)).toFixed(2);
+
+  document.getElementById("m-qps").textContent = peakApiQps < 10 ? peakApiQps.toFixed(1) : Math.round(peakApiQps).toLocaleString("th-TH");
+  document.getElementById("m-ocr-qps").textContent = peakOcrQps.toFixed(2);
+  document.getElementById("m-workers").textContent = `${workers} pod`;
+  document.getElementById("m-ram").textContent = `~${ramGb} GB RAM`;
+  document.getElementById("m-db").textContent = `${dbGbYear} GB`;
+
+  let recStage = 0, reason = "Go API เดี่ยว + Postgres 16 + PaddleOCR 1 เครื่องเอาอยู่สบาย";
+  if (dau > 50000 || workers > 25) {
+    recStage = 3;
+    reason = `ต้องใช้ OCR ${workers} pods (~${ramGb} GB RAM) แนะนำ Multi-AZ + Hybrid Cloud Burst ช่วงพีค`;
+  } else if (dau > 15000 || workers > 6) {
+    recStage = 2;
+    reason = `DB โต ${dbGbYear} GB/ปี และอ่านหนัก แนะนำเพิ่ม Monthly Snapshots + Read Replica + R2 Temp`;
+  } else if (dau > 1000 || workers > 1) {
+    recStage = 1;
+    reason = workers > 1
+      ? `Peak OCR ${peakOcrQps.toFixed(2)}/วิ ต้องใช้ ${workers} workers (~${ramGb} GB RAM) แนะนำแยก Async Queue + Redis + OCR Pool`
+      : `DAU เกิน 1,000 คน เริ่มควรแยก Async Queue + Redis เพื่อไม่ให้สลิปช่วงพีค (~2.5s/ภาพ) บล็อก Go API`;
+  }
+
+  document.getElementById("rec-bar").innerHTML = `
+    <span><strong>แนะนำ: ${STAGES[recStage].title}</strong> — ${reason}</span>
+    <button class="trace-btn" type="button" id="jump-stage" aria-pressed="true">ดู Stage ${recStage + 1}</button>
+  `;
+  document.getElementById("jump-stage").addEventListener("click", () => {
+    currentStage = recStage;
+    selectedNode = null;
+    render();
+  });
+}
+
+document.querySelectorAll(".stage-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    currentStage = Number(btn.dataset.stage);
+    selectedNode = null;
+    render();
+  });
+});
+document.querySelectorAll(".trace-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    currentTrace = btn.dataset.trace;
+    selectedNode = null;
+    render();
+  });
+});
+document.getElementById("dau-slider").addEventListener("input", updateCalc);
+document.getElementById("slips-slider").addEventListener("input", updateCalc);
+
+render();
+updateCalc();
+</script>
+</body>
+</html>
