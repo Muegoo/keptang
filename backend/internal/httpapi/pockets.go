@@ -151,17 +151,65 @@ func handleDeletePocket(st *store.Store) http.HandlerFunc {
 	}
 }
 
-func handleReadSlip(reader slippreview.Reader) http.HandlerFunc {
-	if reader == nil {
-		return func(w http.ResponseWriter, r *http.Request) {
-			writeError(w, http.StatusServiceUnavailable, "ระบบอ่านสลิปยังไม่ได้เปิดใช้งาน")
-		}
-	}
-	srv := slippreview.New(reader)
+func handleSlipEngines(ocrReader, aiReader slippreview.Reader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := resourceUser(w, r); !ok {
 			return
 		}
-		srv.HandleRead(w, r)
+		hasOCR := ocrReader != nil
+		hasAI := aiReader != nil
+		def := ""
+		if hasOCR {
+			def = "ocr"
+		} else if hasAI {
+			def = "ai"
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ocr":     hasOCR,
+			"ai":      hasAI,
+			"default": def,
+		})
+	}
+}
+
+func handleReadSlip(ocrReader, aiReader slippreview.Reader) http.HandlerFunc {
+	var ocrSrv, aiSrv *slippreview.Server
+	if ocrReader != nil {
+		ocrSrv = slippreview.New(ocrReader)
+	}
+	if aiReader != nil {
+		aiSrv = slippreview.New(aiReader)
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := resourceUser(w, r); !ok {
+			return
+		}
+		engine := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("engine")))
+		if engine == "" {
+			if ocrSrv != nil {
+				engine = "ocr"
+			} else if aiSrv != nil {
+				engine = "ai"
+			} else {
+				writeError(w, http.StatusServiceUnavailable, "ระบบอ่านสลิปยังไม่ได้เปิดใช้งาน")
+				return
+			}
+		}
+		switch engine {
+		case "ocr":
+			if ocrSrv == nil {
+				writeError(w, http.StatusServiceUnavailable, "ระบบอ่านสลิปด้วย OCR ยังไม่ได้เปิดใช้งาน")
+				return
+			}
+			ocrSrv.HandleRead(w, r)
+		case "ai":
+			if aiSrv == nil {
+				writeError(w, http.StatusServiceUnavailable, "ระบบอ่านสลิปด้วย AI ยังไม่ได้เปิดใช้งาน")
+				return
+			}
+			aiSrv.HandleRead(w, r)
+		default:
+			writeError(w, http.StatusBadRequest, "engine ต้องเป็น ocr หรือ ai")
+		}
 	}
 }

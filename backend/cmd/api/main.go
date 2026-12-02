@@ -45,14 +45,21 @@ func main() {
 			log.Fatalf("PADDLE_OCR_URL ไม่ถูกต้อง: %v", err)
 		}
 		slipReader = slippreview.NewPaddleReader(cfg.PaddleOCRURL)
-		log.Printf("เปิดใช้บริการอ่านสลิปผ่าน %s", cfg.PaddleOCRURL)
+		log.Printf("เปิดใช้บริการอ่านสลิป OCR ผ่าน %s", cfg.PaddleOCRURL)
+	}
+
+	var slipAIReader slippreview.Reader
+	if cfg.CFAccountID != "" && cfg.CFAPIToken != "" {
+		slipAIReader = slippreview.NewWorkersAIReader(cfg.CFAccountID, cfg.CFAPIToken, cfg.CFAIModel)
+		log.Printf("เปิดใช้บริการอ่านสลิป AI ผ่าน Cloudflare Workers AI")
 	}
 
 	router := httpapi.NewRouter(httpapi.Deps{
-		Store:      st,
-		Auth:       auth.Middleware(verifier, st),
-		SlipReader: slipReader,
-		WebOrigin:  cfg.WebOrigin,
+		Store:        st,
+		Auth:         auth.Middleware(verifier, st),
+		SlipReader:   slipReader,
+		SlipAIReader: slipAIReader,
+		WebOrigin:    cfg.WebOrigin,
 	})
 
 	srv := &http.Server{

@@ -13,6 +13,9 @@ type Config struct {
 	LineChannelID string
 	WebOrigin     string
 	PaddleOCRURL  string
+	CFAccountID   string
+	CFAPIToken    string
+	CFAIModel     string
 }
 
 // Load อ่านค่าจาก environment variable
@@ -24,6 +27,9 @@ func Load() (Config, error) {
 		LineChannelID: os.Getenv("LINE_CHANNEL_ID"),
 		WebOrigin:     os.Getenv("WEB_ORIGIN"),
 		PaddleOCRURL:  os.Getenv("PADDLE_OCR_URL"),
+		CFAccountID:   os.Getenv("CF_ACCOUNT_ID"),
+		CFAPIToken:    os.Getenv("CF_API_TOKEN"),
+		CFAIModel:     os.Getenv("CF_AI_MODEL"),
 	}
 
 	if cfg.Port == "" {

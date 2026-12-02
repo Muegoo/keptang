@@ -133,23 +133,44 @@ func (s *Server) read(w http.ResponseWriter, r *http.Request) {
 	ocrBytes := prepareImageForOCR(imageBytes)
 	ctx, cancel := context.WithTimeout(r.Context(), s.timeout)
 	defer cancel()
-	doc, err := s.reader.Read(ctx, ocrBytes)
-	if err != nil {
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
-			s.writeError(w, http.StatusGatewayTimeout, "ocr_timeout", "อ่านภาพไม่ทันเวลา กรุณาลองอีกครั้ง")
+	var result response
+	if direct, ok := s.reader.(DirectReader); ok {
+		res, err := direct.ReadDirect(ctx, ocrBytes)
+		if err != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
+				s.writeError(w, http.StatusGatewayTimeout, "ocr_timeout", "อ่านภาพไม่ทันเวลา กรุณาลองอีกครั้ง")
+				return
+			}
+			if r.Context().Err() != nil {
+				return
+			}
+			s.writeError(w, http.StatusBadGateway, "ocr_unavailable", "ระบบอ่านภาพยังไม่พร้อมใช้งาน")
 			return
 		}
-		if r.Context().Err() != nil {
+		if res == nil {
+			s.writeError(w, http.StatusBadGateway, "ocr_unavailable", "ระบบอ่านภาพยังไม่พร้อมใช้งาน")
 			return
 		}
-		s.writeError(w, http.StatusBadGateway, "ocr_unavailable", "ระบบอ่านภาพยังไม่พร้อมใช้งาน")
-		return
+		result = *res
+	} else {
+		doc, err := s.reader.Read(ctx, ocrBytes)
+		if err != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
+				s.writeError(w, http.StatusGatewayTimeout, "ocr_timeout", "อ่านภาพไม่ทันเวลา กรุณาลองอีกครั้ง")
+				return
+			}
+			if r.Context().Err() != nil {
+				return
+			}
+			s.writeError(w, http.StatusBadGateway, "ocr_unavailable", "ระบบอ่านภาพยังไม่พร้อมใช้งาน")
+			return
+		}
+		if doc == nil {
+			s.writeError(w, http.StatusBadGateway, "ocr_unavailable", "ระบบอ่านภาพยังไม่พร้อมใช้งาน")
+			return
+		}
+		result = makeResult(doc)
 	}
-	if doc == nil {
-		s.writeError(w, http.StatusBadGateway, "ocr_unavailable", "ระบบอ่านภาพยังไม่พร้อมใช้งาน")
-		return
-	}
-	result := makeResult(doc)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(result)

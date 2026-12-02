@@ -3,20 +3,22 @@ import { getApiBaseUrl } from "#lib/api";
 import { getAuthToken } from "#lib/liff";
 import { demo } from "#lib/demo.svelte";
 
-function resolveSlipEndpoint(): { url: string; token: string | null } {
+export type SlipEngine = "ocr" | "ai";
+
+function resolveSlipEndpoint(engine: SlipEngine): { url: string; token: string | null } {
   const apiBase = getApiBaseUrl();
   const token = demo.mode === "live" ? getAuthToken() : null;
   if (apiBase && token) {
-    return { url: `${apiBase}/api/slips/read`, token };
+    return { url: `${apiBase}/api/slips/read?engine=${encodeURIComponent(engine)}`, token };
   }
   const devUrl = ((import.meta.env.VITE_SLIP_OCR_URL as string | undefined) ?? "").trim() || "http://127.0.0.1:8867/read";
   return { url: devUrl, token: null };
 }
 
-export async function readSlip(file: File, signal: AbortSignal): Promise<SlipDocument> {
+export async function readSlip(file: File, signal: AbortSignal, engine: SlipEngine = demo.slipEngine): Promise<SlipDocument> {
   const body = new FormData();
   body.append("file", file, file.name);
-  const { url, token } = resolveSlipEndpoint();
+  const { url, token } = resolveSlipEndpoint(engine);
   const headers: Record<string, string> = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
 

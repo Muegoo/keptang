@@ -64,6 +64,7 @@ function makeInitialState() {
     accounts,
     recipientRules: [] as RecipientRule[],
     slipDefaults: { incomeCategory: "", expenseCategory: "" },
+    slipEngine: "ocr" as "ocr" | "ai",
     resetRevision: 0,
     pockets,
     monthlyBudgetSatang: 3200000n,

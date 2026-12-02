@@ -36,9 +36,10 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, target any, limit in
 }
 
 type Deps struct {
-	Store      *store.Store
-	Auth       func(http.Handler) http.Handler
-	SlipReader slippreview.Reader
+	Store        *store.Store
+	Auth         func(http.Handler) http.Handler
+	SlipReader   slippreview.Reader
+	SlipAIReader slippreview.Reader
 	// WebOrigin คือ origin ของเว็บที่อนุญาตให้เรียกข้าม origin ได้ คั่นหลายค่าได้ด้วยเครื่องหมายจุลภาค
 	WebOrigin string
 }
@@ -78,7 +79,8 @@ func NewRouter(deps Deps) http.Handler {
 	api.Handle("POST /api/pockets", handleCreatePocket(deps.Store))
 	api.Handle("PUT /api/pockets/{id}", handleUpdatePocket(deps.Store))
 	api.Handle("DELETE /api/pockets/{id}", handleDeletePocket(deps.Store))
-	api.Handle("POST /api/slips/read", handleReadSlip(deps.SlipReader))
+	api.Handle("GET /api/slips/engines", handleSlipEngines(deps.SlipReader, deps.SlipAIReader))
+	api.Handle("POST /api/slips/read", handleReadSlip(deps.SlipReader, deps.SlipAIReader))
 	api.Handle("GET /api/export", handleExport(deps.Store))
 
 	mux.Handle("/api/", withAPISecurityHeaders(requireAuth(deps.Auth)(api)))

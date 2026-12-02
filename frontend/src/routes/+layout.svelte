@@ -13,6 +13,8 @@
     try {
       const stored = localStorage.getItem("keptang-pocket-theme");
       if (stored === "dark") demo.theme = "dark";
+      const storedEngine = localStorage.getItem("keptang-slip-engine");
+      if (storedEngine === "ai" || storedEngine === "ocr") demo.slipEngine = storedEngine;
     } catch {}
     document.documentElement.dataset.theme = demo.theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", demo.theme === "dark" ? "#191f2b" : "#e6edf5");

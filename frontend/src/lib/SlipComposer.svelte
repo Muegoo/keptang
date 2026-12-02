@@ -33,6 +33,11 @@
     return () => query.removeEventListener("change", update);
   });
 
+  function setSlipEngine(engine: "ocr" | "ai") {
+    demo.slipEngine = engine;
+    try { localStorage.setItem("keptang-slip-engine", engine); } catch {}
+  }
+
   function selectFiles(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const files = Array.from(input.files ?? []);
@@ -137,6 +142,13 @@
     <div><h3>เพิ่มสลิปหลายรูป</h3><p>อ่านยอดเงินและคู่รายการจากสลิป แล้วบันทึกเฉพาะรายการที่จับคู่บัญชีได้ ข้อมูลการเงินยังเป็นข้อมูลตัวอย่างใน session นี้</p></div>
     <span class="sample-badge"><span class="sample-dot"></span>บันทึกลงข้อมูลตัวอย่างในหน้านี้</span>
   </div>
+  <div class="slip-engine-bar">
+    <span class="slip-engine-label">วิธีตรวจสลิป</span>
+    <div class="slip-engine-switch" role="group" aria-label="เลือกวิธีตรวจสลิป">
+      <button type="button" aria-pressed={demo.slipEngine === "ocr"} onclick={() => setSlipEngine("ocr")}>OCR (PaddleOCR)</button>
+      <button type="button" aria-pressed={demo.slipEngine === "ai"} onclick={() => setSlipEngine("ai")}>AI (Workers AI)</button>
+    </div>
+  </div>
   <div class="slip-upload-controls">
     <button bind:this={galleryButton} class="action-button primary" type="button" onclick={() => galleryInput.click()}><Icon name="plus" size={17} />เลือกรูปหลายใบ</button>
     <button class="action-button" type="button" onclick={() => cameraInput.click()}><Icon name="camera" size={17} />ถ่ายรูปสลิป</button>
@@ -240,4 +252,5 @@
   .slip-workspace{min-width:0}
   .slip-review{grid-template-columns:minmax(0,1fr)}.slip-review>*{min-width:0;max-width:100%}.slip-edit-fieldset{min-inline-size:0;width:100%;max-width:100%}.slip-save{min-width:0;white-space:normal}
   .slip-lightbox{max-width:min(92vw,720px)}.slip-lightbox-img{display:block;width:100%;max-height:76dvh;object-fit:contain;border-radius:10px;background:var(--ground)}
+  .slip-engine-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--rule);border-radius:12px;background:var(--ground)}.slip-engine-label{font-size:12px;font-weight:700;color:var(--muted)}.slip-engine-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border:1px solid var(--rule);border-radius:10px;background:var(--surface)}.slip-engine-switch button{min-height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}.slip-engine-switch button[aria-pressed="true"]{background:var(--blue-soft);color:var(--blue-strong)}
 </style>

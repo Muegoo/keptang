@@ -16,6 +16,7 @@ import (
 
 	slipreader "github.com/Muegoo/slip-reader"
 	"github.com/Muegoo/keptang/backend/internal/auth"
+	"github.com/Muegoo/keptang/backend/internal/slippreview"
 	"github.com/Muegoo/keptang/backend/internal/store"
 )
 
@@ -314,5 +315,78 @@ func TestSlipReadReturnsStructuredResultAndDownscalesLargeImage(t *testing.T) {
 	}
 	if strings.Contains(body, "SECRET_RAW_OCR_LINE") {
 		t.Fatalf("raw OCR lines leaked into response: %s", body)
+	}
+}
+
+func TestSlipEngineSwitcherRoutesOCRAndWorkersAI(t *testing.T) {
+	aiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"success": true,
+			"result": map[string]any{
+				"response": `{"type":"payment","issuer":"7eleven","amount_baht":"145.00","occurred_at":"2026-12-01T08:00:00+07:00","recipient_name":"7-Eleven","reference":"INV-711"}`,
+			},
+		})
+	}))
+	defer aiSrv.Close()
+
+	ocrReader := &fakeSlipReader{
+		doc: &slipreader.Document{
+			Type:         slipreader.DocTypeTransfer,
+			Issuer:       slipreader.Issuer("bbl"),
+			AmountSatang: 50000,
+			OccurredAt:   time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC),
+			Counterparty: "นาย สมชาย ใจดี",
+			Ref:          "BBL-001",
+			Confidence: slipreader.Confidence{
+				Amount:       slipreader.LevelHigh,
+				Counterparty: slipreader.LevelHigh,
+				OccurredAt:   slipreader.LevelHigh,
+			},
+		},
+	}
+
+	router := NewRouter(Deps{
+		Auth: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), store.User{LineUserID: "U-switch"})))
+			})
+		},
+		SlipReader:   ocrReader,
+		SlipAIReader: slippreview.NewWorkersAIReaderWithBaseURL(aiSrv.URL, "acc", "tok", ""),
+	})
+
+	// 1. ตรวจ GET /api/slips/engines — ต้องบอกว่าเปิดทั้ง ocr และ ai
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/slips/engines", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ocr":true`) || !strings.Contains(rec.Body.String(), `"ai":true`) {
+		t.Fatalf("GET /api/slips/engines status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// 2. เรียก ?engine=ai — ต้องวิ่งไป Workers AI (ได้ 7eleven 14500)
+	reqAI := makeSlipUploadRequest(t, makeJPEGBytes(t, 120, 120))
+	reqAI.URL.RawQuery = "engine=ai"
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, reqAI)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"issuer":"7eleven"`) || !strings.Contains(rec.Body.String(), `"amount_satang":"14500"`) {
+		t.Fatalf("engine=ai status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// 3. เรียก ?engine=ocr — ต้องวิ่งไป PaddleOCR (ได้ bbl 50000)
+	reqOCR := makeSlipUploadRequest(t, makeJPEGBytes(t, 120, 120))
+	reqOCR.URL.RawQuery = "engine=ocr"
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, reqOCR)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"issuer":"bbl"`) || !strings.Contains(rec.Body.String(), `"amount_satang":"50000"`) {
+		t.Fatalf("engine=ocr status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// 4. engine ไม่ถูกต้อง — ต้องได้ 400
+	reqBad := makeSlipUploadRequest(t, makeJPEGBytes(t, 120, 120))
+	reqBad.URL.RawQuery = "engine=magic"
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, reqBad)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid engine status=%d; want 400", rec.Code)
 	}
 }
