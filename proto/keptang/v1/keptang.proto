@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package keptang.v1;
+
+option go_package = "github.com/Muegoo/keptang/backend/gen/keptang/v1;keptangv1";
+
+enum Direction {
+  DIRECTION_UNSPECIFIED = 0;
+  DIRECTION_INCOME = 1;
+  DIRECTION_EXPENSE = 2;
+  DIRECTION_TRANSFER = 3;
+}
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  string id = 1;
+  string display_name = 2;
+  string timezone = 3;
+}
+
+message Account {
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  int64 balance_satang = 4;
+}
+
+message ListAccountsRequest {}
+
+message ListAccountsResponse {
+  repeated Account accounts = 1;
+}
+
+message CreateAccountRequest {
+  string name = 1;
+  string kind = 2;
+  int64 balance_satang = 3;
+}
+
+message Pocket {
+  string id = 1;
+  string name = 2;
+  string icon = 3;
+  string color = 4;
+  int64 saved_satang = 5;
+  int64 target_satang = 6;
+}
+
+message ListPocketsRequest {}
+
+message ListPocketsResponse {
+  repeated Pocket pockets = 1;
+}
+
+message CreatePocketRequest {
+  string name = 1;
+  string icon = 2;
+  string color = 3;
+  int64 saved_satang = 4;
+  int64 target_satang = 5;
+}
+
+message DeletePocketRequest {
+  string id = 1;
+}
+
+message DeletePocketResponse {}
+
+message Transaction {
+  string id = 1;
+  string occurred_at = 2; // RFC3339
+  int64 amount_satang = 3;
+  Direction direction = 4;
+  string category_id = 5;
+  string counterparty_name = 6;
+  string note = 7;
+  string source = 8;
+  string account_id = 9;
+  string to_account_id = 10;
+}
+
+message CreateTransactionRequest {
+  string occurred_at = 1; // RFC3339
+  int64 amount_satang = 2;
+  Direction direction = 3;
+  string category_id = 4;
+  string counterparty_name = 5;
+  string note = 6;
+  string account_id = 7;
+  string to_account_id = 8;
+}
+
+message StreamTransactionsRequest {
+  string from = 1; // optional RFC3339
+  string to = 2;   // optional RFC3339
+  int32 limit = 3; // default 200, max 1000
+}
+
+service LedgerService {
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  rpc CreateAccount(CreateAccountRequest) returns (Account);
+  rpc ListPockets(ListPocketsRequest) returns (ListPocketsResponse);
+  rpc CreatePocket(CreatePocketRequest) returns (Pocket);
+  rpc DeletePocket(DeletePocketRequest) returns (DeletePocketResponse);
+  rpc CreateTransaction(CreateTransactionRequest) returns (Transaction);
+  rpc StreamTransactions(StreamTransactionsRequest) returns (stream Transaction);
+}

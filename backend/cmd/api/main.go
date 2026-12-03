@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os/signal"
 	"syscall"
@@ -11,9 +12,11 @@ import (
 
 	"github.com/Muegoo/keptang/backend/internal/auth"
 	"github.com/Muegoo/keptang/backend/internal/config"
+	"github.com/Muegoo/keptang/backend/internal/grpcapi"
 	"github.com/Muegoo/keptang/backend/internal/httpapi"
 	"github.com/Muegoo/keptang/backend/internal/slippreview"
 	"github.com/Muegoo/keptang/backend/internal/store"
+	"google.golang.org/grpc"
 
 	// ฝังฐานข้อมูล timezone ไว้ในไบนารีเลย
 	// image alpine ไม่มี tzdata ทำให้ time.LoadLocation("Asia/Bangkok") พัง
@@ -71,14 +74,31 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	errCh := make(chan error, 1)
+	errCh := make(chan error, 2)
 	go func() {
-		log.Printf("เริ่มให้บริการที่ %s", srv.Addr)
+		log.Printf("เริ่มให้บริการ HTTP ที่ %s", srv.Addr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
-		close(errCh)
 	}()
+
+	var grpcSrv *grpc.Server
+	if cfg.GRPCPort != "" {
+		lis, err := net.Listen("tcp", ":"+cfg.GRPCPort)
+		if err != nil {
+			log.Fatalf("เปิดพอร์ต gRPC :%s ไม่สำเร็จ: %v", cfg.GRPCPort, err)
+		}
+		grpcSrv = grpcapi.NewServer(grpcapi.Deps{
+			Store:        st,
+			Authenticate: grpcapi.LineAuthenticator(verifier, st),
+		})
+		go func() {
+			log.Printf("เริ่มให้บริการ gRPC ที่ :%s", cfg.GRPCPort)
+			if err := grpcSrv.Serve(lis); err != nil {
+				errCh <- err
+			}
+		}()
+	}
 
 	select {
 	case err := <-errCh:
@@ -87,6 +107,9 @@ func main() {
 		}
 	case <-ctx.Done():
 		log.Printf("ได้รับสัญญาณหยุดทำงาน กำลังปิดเซิร์ฟเวอร์อย่างปลอดภัย...")
+		if grpcSrv != nil {
+			grpcSrv.GracefulStop()
+		}
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := srv.Shutdown(shutdownCtx); err != nil {

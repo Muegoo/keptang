@@ -9,6 +9,7 @@ import (
 
 type Config struct {
 	Port          string
+	GRPCPort      string
 	DatabaseURL   string
 	LineChannelID string
 	WebOrigin     string
@@ -23,6 +24,7 @@ type Config struct {
 func Load() (Config, error) {
 	cfg := Config{
 		Port:          os.Getenv("PORT"),
+		GRPCPort:      os.Getenv("GRPC_PORT"),
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		LineChannelID: os.Getenv("LINE_CHANNEL_ID"),
 		WebOrigin:     os.Getenv("WEB_ORIGIN"),
