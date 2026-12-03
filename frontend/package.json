@@ -15,7 +15,9 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:dry-run": "npm run build && wrangler deploy --dry-run"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "4.0.0",
@@ -26,7 +28,8 @@
     "svelte-check": "4.4.4",
     "typescript": "5.9.3",
     "vite": "8.0.12",
-    "vitest": "4.1.11"
+    "vitest": "4.1.11",
+    "wrangler": "^4.170.0"
   },
   "dependencies": {
     "@line/liff": "^2.32.0"
