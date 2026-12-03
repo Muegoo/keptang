@@ -2,10 +2,10 @@
 
 > ชื่อมาจากคำว่า **เก็บตัง** — เก็บสลิปให้ แล้วเงินก็ถูกเก็บบันทึกไปด้วย
 
-> Status: in active development — `frontend/` ใช้ UI หลักบน SvelteKit (ปัจจุบันแสดงข้อมูลตัวอย่างในหน่วยความจำเบราว์เซอร์ ยังไม่ต่อกับ `backend/` Go API) ส่วน Next.js frontend และงานออกแบบรุ่นก่อนหน้าถูกเก็บไว้ใน `archive/`
+> Status: active — `frontend/` ใช้ SvelteKit (รองรับ LINE LIFF + โหมดข้อมูลตัวอย่าง fallback) พร้อม `backend/` Go REST + gRPC API, PostgreSQL 16, PaddleOCR และ Cloudflare Workers AI
 
 ระบบบันทึกรายรับรายจ่ายที่ออกแบบมาให้คนที่ใช้จ่ายผ่านการโอนเงินเป็นหลัก
-UI หลักใน [`frontend/`](frontend/README.md) รองรับการทดลองอ่านสลิปผ่านตัวช่วย OCR ในเครื่อง (`cmd/slip-preview`) และบันทึกเป็นข้อมูลตัวอย่างในเบราว์เซอร์ ส่วน Go API ใน `backend/` พร้อมรองรับ LINE LIFF auth, บัญชี, รายการ และ export แล้ว
+UI หลักใน [`frontend/`](frontend/README.md) รองรับการสลับอ่านสลิปด้วย **PaddleOCR** หรือ **Cloudflare Workers AI** และ deploy ขึ้น Cloudflare Workers ได้ทันที (ดูคู่มือใน [`docs/deploy-cloudflare.md`](docs/deploy-cloudflare.md)) ส่วน Go backend ใน `backend/` รองรับทั้ง REST (`:8080`) และ gRPC (`:9090`), LINE LIFF auth, บัญชี, รายการ, เป้าหมาย (`pockets`), งบรายเดือน และ export CSV/Excel
 
 ## รันในเครื่อง
 
@@ -13,22 +13,20 @@ UI หลักใน [`frontend/`](frontend/README.md) รองรับกา
 
 ```sh
 cd frontend
-npm install
+npm install --legacy-peer-deps
 npm run dev
 ```
 
-เปิดที่ `http://localhost:5173` ดูรายละเอียดการรันคู่กับตัวช่วยอ่านสลิป OCR ใน [`frontend/README.md`](frontend/README.md)
+เปิดที่ `http://localhost:5173` ดูรายละเอียดเพิ่มเติมใน [`frontend/README.md`](frontend/README.md)
 
 ### รันทั้งชุดผ่าน Docker Compose
 
 ```sh
-cp .env.example .env      # เติม LINE_CHANNEL_ID สำหรับ backend API
+cp .env.example .env      # เติม LINE_CHANNEL_ID (และ CF_ACCOUNT_ID / CF_API_TOKEN ถ้าใช้ Workers AI)
 docker compose up --build
 curl http://localhost:8080/healthz
 curl http://localhost:3000
 ```
-
-> งาน Next.js LIFF เดิมและไฟล์ออกแบบรุ่นก่อนหน้าเก็บไว้ใน `archive/` (ดูวิธีตั้งค่า LIFF เดิมได้ใน [`archive/frontend-nextjs/README.md`](archive/frontend-nextjs/README.md))
 
 ### Build กับ source ของ slip-reader ในเครื่อง
 
