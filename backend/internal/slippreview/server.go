@@ -274,6 +274,39 @@ func validationMessage(code string) string {
 	}
 }
 
+// ReadResult คือผลลัพธ์มาตรฐานของการอ่านสลิปที่ใช้ร่วมกันทั้ง HTTP API และ LINE Webhook
+type ReadResult = response
+
+// AnalyzeImage ตรวจรูปภาพ ย่อขนาดไม่เกิน 2000px แล้วส่งให้ OCR หรือ Workers AI อ่าน
+func AnalyzeImage(ctx context.Context, reader Reader, imageBytes []byte) (*ReadResult, error) {
+	if reader == nil {
+		return nil, errors.New("slip reader not configured")
+	}
+	if err := validateImage(imageBytes); err != nil {
+		return nil, err
+	}
+	ocrBytes := prepareImageForOCR(imageBytes)
+	if direct, ok := reader.(DirectReader); ok {
+		res, err := direct.ReadDirect(ctx, ocrBytes)
+		if err != nil {
+			return nil, err
+		}
+		if res == nil {
+			return nil, errors.New("empty slip result")
+		}
+		return res, nil
+	}
+	doc, err := reader.Read(ctx, ocrBytes)
+	if err != nil {
+		return nil, err
+	}
+	if doc == nil {
+		return nil, errors.New("empty slip document")
+	}
+	res := makeResult(doc)
+	return &res, nil
+}
+
 type response struct {
 	Document         documentResponse `json:"document"`
 	Parties          partiesResponse  `json:"parties"`

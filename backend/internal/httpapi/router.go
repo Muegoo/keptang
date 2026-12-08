@@ -40,6 +40,7 @@ type Deps struct {
 	Auth         func(http.Handler) http.Handler
 	SlipReader   slippreview.Reader
 	SlipAIReader slippreview.Reader
+	LineWebhook  http.Handler
 	// WebOrigin คือ origin ของเว็บที่อนุญาตให้เรียกข้าม origin ได้ คั่นหลายค่าได้ด้วยเครื่องหมายจุลภาค
 	WebOrigin string
 }
@@ -52,6 +53,11 @@ func NewRouter(deps Deps) http.Handler {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+
+	// /webhooks/line ตรวจสิทธิ์ด้วย HMAC-SHA256 X-Line-Signature แทน LIFF Bearer token
+	if deps.LineWebhook != nil {
+		mux.Handle("POST /webhooks/line", deps.LineWebhook)
+	}
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/me", handleMe)

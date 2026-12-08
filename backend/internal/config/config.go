@@ -8,30 +8,40 @@ import (
 )
 
 type Config struct {
-	Port          string
-	GRPCPort      string
-	DatabaseURL   string
-	LineChannelID string
-	WebOrigin     string
-	PaddleOCRURL  string
-	CFAccountID   string
-	CFAPIToken    string
-	CFAIModel     string
+	Port                   string
+	GRPCPort               string
+	DatabaseURL            string
+	LineChannelID          string
+	LineChannelSecret      string
+	LineChannelAccessToken string
+	LiffID                 string
+	WebOrigin              string
+	PaddleOCRURL           string
+	CFAccountID            string
+	CFAPIToken             string
+	CFAIModel              string
 }
 
 // Load อ่านค่าจาก environment variable
 // คืน error ทันทีถ้าค่าที่จำเป็นหายไป ดีกว่าปล่อยให้ไปพังตอนรันจริง
 func Load() (Config, error) {
+	liffID := os.Getenv("LIFF_ID")
+	if liffID == "" {
+		liffID = os.Getenv("NEXT_PUBLIC_LIFF_ID")
+	}
 	cfg := Config{
-		Port:          os.Getenv("PORT"),
-		GRPCPort:      os.Getenv("GRPC_PORT"),
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		LineChannelID: os.Getenv("LINE_CHANNEL_ID"),
-		WebOrigin:     os.Getenv("WEB_ORIGIN"),
-		PaddleOCRURL:  os.Getenv("PADDLE_OCR_URL"),
-		CFAccountID:   os.Getenv("CF_ACCOUNT_ID"),
-		CFAPIToken:    os.Getenv("CF_API_TOKEN"),
-		CFAIModel:     os.Getenv("CF_AI_MODEL"),
+		Port:                   os.Getenv("PORT"),
+		GRPCPort:               os.Getenv("GRPC_PORT"),
+		DatabaseURL:            os.Getenv("DATABASE_URL"),
+		LineChannelID:          os.Getenv("LINE_CHANNEL_ID"),
+		LineChannelSecret:      os.Getenv("LINE_CHANNEL_SECRET"),
+		LineChannelAccessToken: os.Getenv("LINE_CHANNEL_ACCESS_TOKEN"),
+		LiffID:                 liffID,
+		WebOrigin:              os.Getenv("WEB_ORIGIN"),
+		PaddleOCRURL:           os.Getenv("PADDLE_OCR_URL"),
+		CFAccountID:            os.Getenv("CF_ACCOUNT_ID"),
+		CFAPIToken:             os.Getenv("CF_API_TOKEN"),
+		CFAIModel:              os.Getenv("CF_AI_MODEL"),
 	}
 
 	if cfg.Port == "" {

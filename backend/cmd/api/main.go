@@ -14,6 +14,7 @@ import (
 	"github.com/Muegoo/keptang/backend/internal/config"
 	"github.com/Muegoo/keptang/backend/internal/grpcapi"
 	"github.com/Muegoo/keptang/backend/internal/httpapi"
+	"github.com/Muegoo/keptang/backend/internal/linewebhook"
 	"github.com/Muegoo/keptang/backend/internal/slippreview"
 	"github.com/Muegoo/keptang/backend/internal/store"
 	"google.golang.org/grpc"
@@ -57,11 +58,27 @@ func main() {
 		log.Printf("เปิดใช้บริการอ่านสลิป AI ผ่าน Cloudflare Workers AI")
 	}
 
+	var lineWebhookHandler http.Handler
+	if cfg.LineChannelSecret != "" && cfg.LineChannelAccessToken != "" {
+		webhookReader := slipAIReader
+		if webhookReader == nil {
+			webhookReader = slipReader
+		}
+		lineWebhookHandler = linewebhook.NewHandler(linewebhook.Config{
+			ChannelSecret: cfg.LineChannelSecret,
+			AccessToken:   cfg.LineChannelAccessToken,
+			LiffID:        cfg.LiffID,
+			Reader:        webhookReader,
+		})
+		log.Printf("เปิดรับ LINE Webhook ที่ POST /webhooks/line")
+	}
+
 	router := httpapi.NewRouter(httpapi.Deps{
 		Store:        st,
 		Auth:         auth.Middleware(verifier, st),
 		SlipReader:   slipReader,
 		SlipAIReader: slipAIReader,
+		LineWebhook:  lineWebhookHandler,
 		WebOrigin:    cfg.WebOrigin,
 	})
 
