@@ -328,6 +328,7 @@ type Party struct {
 	Name          string `json:"name"`
 	BankCode      string `json:"bank_code,omitempty"`
 	AccountSuffix string `json:"account_suffix,omitempty"`
+	AccountMasked string `json:"account_masked,omitempty"`
 	Confidence    string `json:"confidence"`
 	Complete      bool   `json:"complete"`
 }
@@ -359,6 +360,9 @@ func makeResult(doc *slipreader.Document) response {
 	if doc.Confidence.OccurredAt != slipreader.LevelHigh || when == nil {
 		reasons = append(reasons, "date_needs_review")
 	}
+	if doc.Issuer == slipreader.IssuerSevenEleven && isSevenElevenOrderList(doc.RawLines) {
+		reasons = append(reasons, "multi_order_list_not_single_receipt")
+	}
 	return response{
 		Document: documentResponse{
 			Type: string(doc.Type), Issuer: string(doc.Issuer),
@@ -375,8 +379,9 @@ func extractParties(doc *slipreader.Document) (*Party, *Party) {
 	if doc.Type != slipreader.DocTypeTransfer {
 		return nil, nil
 	}
+	issuer := strings.ToLower(string(doc.Issuer))
 	fromLabel, toLabel := "", ""
-	switch strings.ToLower(string(doc.Issuer)) {
+	switch issuer {
 	case "bbl":
 		fromLabel, toLabel = "จาก", "ไปที่"
 	case "dime", "kbank", "scb", "ktb", "ttb", "bay", "gsb":
@@ -386,6 +391,14 @@ func extractParties(doc *slipreader.Document) (*Party, *Party) {
 	}
 	senderBlock := roleBlock(doc.RawLines, fromLabel, toLabel)
 	recipientBlock := roleBlock(doc.RawLines, toLabel, fromLabel)
+	if len(senderBlock) == 0 && len(recipientBlock) == 0 {
+		switch issuer {
+		case "kbank":
+			return extractKBankParties(doc)
+		case "ttb":
+			return extractTTBParties(doc)
+		}
+	}
 	sender := parsePartyBlock(senderBlock)
 	recipient := parsePartyBlock(recipientBlock)
 	if recipient != nil && normalized(recipient.Name) == normalized(doc.Counterparty) {
@@ -397,6 +410,174 @@ func extractParties(doc *slipreader.Document) (*Party, *Party) {
 		recipient = nil
 	}
 	return sender, recipient
+}
+
+func extractKBankParties(doc *slipreader.Document) (*Party, *Party) {
+	lines := doc.RawLines
+	kbankIdx := -1
+	senderAcctIdx := -1
+	for i, raw := range lines {
+		line := strings.TrimSpace(raw)
+		if kbankIdx < 0 && strings.Contains(line, "ธ.กสิกรไทย") {
+			kbankIdx = i
+		}
+		if kbankIdx >= 0 && i > kbankIdx && looksLikeMaskedAccount(line) {
+			senderAcctIdx = i
+			break
+		}
+	}
+	if kbankIdx < 0 || senderAcctIdx < 0 {
+		return nil, nil
+	}
+
+	// Sender name sits immediately before "ธ.กสิกรไทย" (after header/date/K+ logo)
+	var sender *Party
+	for i := kbankIdx - 1; i >= 0 && i >= kbankIdx-4; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" || isRoleMarker(line) || isMetadataHeader(line) || looksLikeDateLine(line) {
+			continue
+		}
+		if partyNameCandidate(line) {
+			sender = partyFromName(line)
+			sender.BankCode = "kbank"
+			sender.AccountMasked = strings.TrimSpace(lines[senderAcctIdx])
+			break
+		}
+	}
+
+	// Recipient block sits between senderAcctIdx+1 and metadata/amount section
+	var recipient *Party
+	if strings.TrimSpace(doc.Counterparty) != "" {
+		recipient = &Party{
+			Name:       strings.TrimSpace(doc.Counterparty),
+			Confidence: string(doc.Confidence.Counterparty),
+			Complete:   doc.Confidence.Counterparty == slipreader.LevelHigh,
+		}
+		for j := senderAcctIdx + 1; j < len(lines); j++ {
+			line := strings.TrimSpace(lines[j])
+			if isMetadataHeader(line) || strings.HasPrefix(line, "จำนวน") || strings.HasPrefix(line, "ค่าธรรมเนียม") || strings.HasPrefix(line, "เลขที่รายการ") {
+				break
+			}
+			if recipient.BankCode == "" {
+				if code := bankCodeForLine(line); code != "" {
+					recipient.BankCode = code
+				} else if strings.Contains(strings.ToLower(line), "promptpay") || strings.Contains(line, "พร้อมเพย์") {
+					recipient.BankCode = "promptpay"
+				} else if strings.Contains(strings.ToLower(line), "truemoney") {
+					recipient.BankCode = "truemoney"
+				} else if strings.EqualFold(line, "ttb") || strings.EqualFold(line, "utb") {
+					recipient.BankCode = "ttb"
+				}
+			}
+			if recipient.AccountMasked == "" && looksLikeMaskedAccount(line) {
+				recipient.AccountMasked = line
+			}
+		}
+	}
+	return sender, recipient
+}
+
+func extractTTBParties(doc *slipreader.Document) (*Party, *Party) {
+	lines := doc.RawLines
+	feeIdx := -1
+	senderAcctIdx := -1
+	for i, raw := range lines {
+		line := strings.TrimSpace(raw)
+		if feeIdx < 0 && strings.Contains(line, "ค่าธรรมเนียม") {
+			feeIdx = i
+			continue
+		}
+		if feeIdx >= 0 && looksLikeMaskedAccount(line) {
+			senderAcctIdx = i
+			break
+		}
+	}
+	if feeIdx < 0 || senderAcctIdx < 0 {
+		return nil, nil
+	}
+
+	var sender *Party
+	for i := feeIdx + 1; i < senderAcctIdx; i++ {
+		line := strings.TrimSpace(lines[i])
+		if line == "" || isRoleMarker(line) || isMetadataHeader(line) || isBankLabel(line) {
+			continue
+		}
+		if partyNameCandidate(line) {
+			sender = partyFromName(line)
+			sender.BankCode = "ttb"
+			sender.AccountMasked = strings.TrimSpace(lines[senderAcctIdx])
+			break
+		}
+	}
+
+	var recipient *Party
+	if strings.TrimSpace(doc.Counterparty) != "" {
+		recipient = &Party{
+			Name:       strings.TrimSpace(doc.Counterparty),
+			Confidence: string(doc.Confidence.Counterparty),
+			Complete:   doc.Confidence.Counterparty == slipreader.LevelHigh,
+		}
+		for j := senderAcctIdx + 1; j < len(lines); j++ {
+			line := strings.TrimSpace(lines[j])
+			if strings.HasPrefix(line, "รหัสอ้างอิง") {
+				break
+			}
+			if recipient.BankCode == "" {
+				if code := bankCodeForLine(line); code != "" {
+					recipient.BankCode = code
+				}
+			}
+			if recipient.AccountMasked == "" && looksLikeMaskedAccount(line) {
+				recipient.AccountMasked = line
+			}
+		}
+	}
+	return sender, recipient
+}
+
+func looksLikeMaskedAccount(s string) bool {
+	s = strings.TrimSpace(s)
+	if s == "" || !strings.ContainsAny(s, "xX*") {
+		return false
+	}
+	digits := 0
+	for _, r := range s {
+		switch {
+		case unicode.IsDigit(r):
+			digits++
+		case r == 'x' || r == 'X' || r == '*' || r == '-' || r == ' ':
+			continue
+		default:
+			return false
+		}
+	}
+	return digits >= 3 && len(s) >= 7
+}
+
+func looksLikeDateLine(s string) bool {
+	return strings.Contains(s, "น.") || strings.Contains(s, ":")
+}
+
+func isSevenElevenOrderList(lines []string) bool {
+	hasHeader := false
+	hasListMarker := false
+	hasSingleReceiptMarker := false
+	for _, raw := range lines {
+		line := strings.TrimSpace(raw)
+		if strings.Contains(line, "รายการสั่งซื้อที่ร้านและ 7Delivery") {
+			hasHeader = true
+		}
+		if strings.Contains(line, "หมดเวลาขอใบกำกับภาษ") ||
+			strings.Contains(line, "เลือกทั้งหมด") ||
+			strings.Contains(line, "เลือกขอใบกำกับ") ||
+			strings.Contains(line, "เลือก 0 รายการ") {
+			hasListMarker = true
+		}
+		if strings.Contains(line, "ยอดสุทธิ") || strings.Contains(line, "รายการสินค้า") || strings.Contains(line, "ใบเสร็จรับเงิน") {
+			hasSingleReceiptMarker = true
+		}
+	}
+	return hasHeader && hasListMarker && !hasSingleReceiptMarker
 }
 
 func roleBlock(lines []string, label, opposite string) []string {
@@ -428,6 +609,7 @@ func parsePartyBlock(block []string) *Party {
 	var names []string
 	bankCodes := make(map[string]struct{})
 	accountSuffix := ""
+	accountMasked := ""
 	for i, raw := range block {
 		line := strings.TrimSpace(raw)
 		if line == "" || isRoleMarker(line) {
@@ -444,6 +626,12 @@ func parsePartyBlock(block []string) *Party {
 			accountSuffix = suffix
 			continue
 		}
+		if looksLikeMaskedAccount(line) {
+			if accountMasked == "" {
+				accountMasked = line
+			}
+			continue
+		}
 		if partyNameCandidate(line) {
 			names = append(names, line)
 		}
@@ -458,6 +646,7 @@ func parsePartyBlock(block []string) *Party {
 		}
 	}
 	party.AccountSuffix = accountSuffix
+	party.AccountMasked = accountMasked
 	return party
 }
 
@@ -483,8 +672,13 @@ func partyNameCandidate(s string) bool {
 }
 
 func isRoleMarker(s string) bool {
-	switch strings.TrimSpace(s) {
-	case "D", "P", "ผู้ส่ง", "ผู้รับ", "จาก", "ไปที่", "ไปยัง":
+	trimmed := strings.TrimSpace(s)
+	switch trimmed {
+	case "B", "D", "K", "K+", "P", "ผู้ส่ง", "ผู้รับ", "จาก", "ไปที่", "ไปยัง", "พร้อมเพย์":
+		return true
+	}
+	switch strings.ToLower(trimmed) {
+	case "ttb", "utb", "make real change", "promptpay", "prompt pay":
 		return true
 	default:
 		return false

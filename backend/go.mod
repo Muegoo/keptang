@@ -3,7 +3,7 @@ module github.com/Muegoo/keptang/backend
 go 1.26.0
 
 require (
-	github.com/Muegoo/slip-reader v0.1.0
+	github.com/Muegoo/slip-reader v0.2.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.10.0

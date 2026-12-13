@@ -442,3 +442,94 @@ func postImage(t *testing.T, handler http.Handler, data []byte, filename, origin
 	handler.ServeHTTP(response, request)
 	return response
 }
+
+func TestExtractPartiesForKBankTTBAndBBLLogoNoise(t *testing.T) {
+	// BBL with "B" / "D" logo lines and "พร้อมเพย์"
+	bblDoc := &slipreader.Document{
+		Type: slipreader.DocTypeTransfer, Issuer: slipreader.IssuerBBL,
+		Counterparty: "นาย สมชาย ใจดี", AmountSatang: 3379500,
+		Confidence: slipreader.Confidence{Amount: slipreader.LevelHigh, Counterparty: slipreader.LevelHigh, OccurredAt: slipreader.LevelHigh},
+		RawLines: []string{
+			"Bangkok Bank", "รายการสำเร็จ", "28 ต.ค.69, 12:25", "จำนวนเงิน", "33,795.00THB",
+			"จาก", "B", "นายสมชาย", "049-0-xxx007", "ธนาคารกรุงเทพ",
+			"ไปที่", "นาย สมชาย ใจดี", "D", "082-xxx-9492", "พร้อมเพย์",
+		},
+	}
+	sender, recipient := extractParties(bblDoc)
+	if sender == nil || sender.BankCode != "bbl" || sender.AccountMasked != "049-0-xxx007" {
+		t.Fatalf("BBL sender failed: %+v", sender)
+	}
+	if recipient == nil || recipient.Name != "นาย สมชาย ใจดี" || recipient.AccountMasked != "082-xxx-9492" {
+		t.Fatalf("BBL recipient failed: %+v", recipient)
+	}
+
+	// KBank without จาก/ไปยัง labels
+	kbankDoc := &slipreader.Document{
+		Type: slipreader.DocTypeTransfer, Issuer: slipreader.IssuerKBank,
+		Counterparty: "นาย สมหญิง รักดี", AmountSatang: 650000,
+		Confidence: slipreader.Confidence{Amount: slipreader.LevelHigh, Counterparty: slipreader.LevelHigh, OccurredAt: slipreader.LevelHigh},
+		RawLines: []string{
+			"โอนเงินสำเร็จ", "K", "28 ต.ค. 69 13:44 น.",
+			"นาย สมชาย ใ", "ธ.กสิกรไทย", "XXX-x-x4412-x",
+			"ttb", "นาย สมหญิง รักดี", "Make REAL Change", "ธ.ทหารไทยธนชาต", "XXX-x-x8965-x",
+			"จำนวน:", "6,500.00 บาท",
+		},
+	}
+	sender, recipient = extractParties(kbankDoc)
+	if sender == nil || sender.BankCode != "kbank" || sender.AccountMasked != "XXX-x-x4412-x" {
+		t.Fatalf("KBank sender failed: %+v", sender)
+	}
+	if recipient == nil || recipient.Name != "นาย สมหญิง รักดี" || recipient.BankCode != "ttb" || recipient.AccountMasked != "XXX-x-x8965-x" {
+		t.Fatalf("KBank recipient failed: %+v", recipient)
+	}
+
+	// ttb without จาก/ไปยัง labels
+	ttbDoc := &slipreader.Document{
+		Type: slipreader.DocTypeTransfer, Issuer: slipreader.IssuerTTB,
+		Counterparty: "บัตรเครดิต ทีทีบี", AmountSatang: 655311,
+		Confidence: slipreader.Confidence{Amount: slipreader.LevelHigh, Counterparty: slipreader.LevelHigh, OccurredAt: slipreader.LevelHigh},
+		RawLines: []string{
+			"ttb", "จ่ายบิลสำเร็จ", "28 ต.ค. 69, 13:47 น.", "6,553.11", "ค่าธรรมเนียม0.00",
+			"นาย สมชาย ใจดี", "ttb", "XXX-X-XX965-1",
+			"ttb", "บัตรเครดิต ทีทีบี", "รายละเอียด", "หมายเลขบัตร", "4050-16XX-XXXX-2394",
+			"รหัสอ้างอิง: 261028134742514088",
+		},
+	}
+	sender, recipient = extractParties(ttbDoc)
+	if sender == nil || sender.BankCode != "ttb" || sender.AccountMasked != "XXX-X-XX965-1" {
+		t.Fatalf("ttb sender failed: %+v", sender)
+	}
+	if recipient == nil || recipient.Name != "บัตรเครดิต ทีทีบี" || recipient.AccountMasked != "4050-16XX-XXXX-2394" {
+		t.Fatalf("ttb recipient failed: %+v", recipient)
+	}
+}
+
+func TestSevenElevenOrderHistoryListFlagsReviewReason(t *testing.T) {
+	listDoc := &slipreader.Document{
+		Type: slipreader.DocTypeReceipt, Issuer: slipreader.IssuerSevenEleven,
+		Counterparty: "7-Eleven ถนนจอมทอง", AmountSatang: 0,
+		Confidence: slipreader.Confidence{Amount: slipreader.LevelMissing, Counterparty: slipreader.LevelHigh, OccurredAt: slipreader.LevelHigh},
+		RawLines: []string{
+			"รายการสั่งซื้อที่ร้านและ 7Delivery", "เลือกขอใบกำกับภาษีอิเล็กทรอนิกส์มากกว่า 1 รายการ",
+			"สาขา 7-Eleveท ถนนจอมทอง (23473)", "หมดเวลาขอใบกำกับภาษี", "124.00 บาท", "เลือกทั้งหมด",
+		},
+	}
+	got := makeResult(listDoc)
+	if !contains(got.ReviewReasons, "multi_order_list_not_single_receipt") {
+		t.Fatalf("expected multi_order_list_not_single_receipt, got %+v", got.ReviewReasons)
+	}
+
+	singleDoc := &slipreader.Document{
+		Type: slipreader.DocTypeReceipt, Issuer: slipreader.IssuerSevenEleven,
+		Counterparty: "7-Eleven ชุมชนจอมทอง 13", AmountSatang: 10050,
+		Confidence: slipreader.Confidence{Amount: slipreader.LevelHigh, Counterparty: slipreader.LevelHigh, OccurredAt: slipreader.LevelHigh},
+		RawLines: []string{
+			"รายการสั่งซื้อที่ร้านและ 7Delivery", "รายการสินค้า", "ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ",
+			"ยอดสุทธิ", "5 ชิ้น", "100.50",
+		},
+	}
+	gotSingle := makeResult(singleDoc)
+	if contains(gotSingle.ReviewReasons, "multi_order_list_not_single_receipt") {
+		t.Fatalf("single receipt should not be flagged as order list: %+v", gotSingle.ReviewReasons)
+	}
+}

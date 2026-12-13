@@ -9,6 +9,7 @@
 uploads/
 testdata/slips-raw/
 example-slip/
+slip/
 
 # Go
 *.exe
